@@ -32,7 +32,15 @@ final settingsRepositoryProvider = Provider<SettingsRepository>(
   (ref) => throw UnimplementedError('Wired in main.dart'),
 );
 
+final memoryRepositoryProvider = Provider<MemoryRepository>(
+  (ref) => throw UnimplementedError('Wired in main.dart'),
+);
+
 final llmClientProvider = Provider<LlmClient>(
+  (ref) => throw UnimplementedError('Wired in main.dart'),
+);
+
+final postGenerationServiceProvider = Provider<PostGenerationService>(
   (ref) => throw UnimplementedError('Wired in main.dart'),
 );
 
@@ -159,10 +167,146 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
     final current = state.valueOrNull ?? AppSettings.defaults;
     await updateSettings(current.copyWith(defaultSystemPrompt: prompt));
   }
+
+  Future<void> setAuxModel({
+    required String endpointId,
+    required String modelId,
+  }) async {
+    final current = state.valueOrNull ?? AppSettings.defaults;
+    await updateSettings(
+      current.copyWith(auxEndpointId: endpointId, auxModelId: modelId),
+    );
+  }
+
+  Future<void> clearAuxModel() async {
+    final current = state.valueOrNull ?? AppSettings.defaults;
+    await updateSettings(current.copyWith(clearAuxModel: true));
+  }
+
+  Future<void> setFollowUpsEnabled(bool enabled) async {
+    final current = state.valueOrNull ?? AppSettings.defaults;
+    await updateSettings(current.copyWith(followUpsEnabled: enabled));
+  }
+
+  Future<void> setMemoryEnabled(bool enabled) async {
+    final current = state.valueOrNull ?? AppSettings.defaults;
+    await updateSettings(current.copyWith(memoryEnabled: enabled));
+  }
+
+  Future<void> setMemoryMaxChars(int maxChars) async {
+    final current = state.valueOrNull ?? AppSettings.defaults;
+    await updateSettings(
+      current.copyWith(
+        memoryMaxChars: AppSettings.clampMemoryMaxChars(maxChars),
+      ),
+    );
+  }
 }
 
 final settingsProvider =
     AsyncNotifierProvider<SettingsNotifier, AppSettings>(SettingsNotifier.new);
+
+// ---------------------------------------------------------------------------
+// Local User Memory
+// ---------------------------------------------------------------------------
+
+@immutable
+class MemoryState {
+  const MemoryState({
+    this.content = '',
+    this.filePath = '',
+    this.isLoading = false,
+  });
+
+  final String content;
+  final String filePath;
+  final bool isLoading;
+
+  int get charCount => content.length;
+
+  MemoryState copyWith({
+    String? content,
+    String? filePath,
+    bool? isLoading,
+  }) {
+    return MemoryState(
+      content: content ?? this.content,
+      filePath: filePath ?? this.filePath,
+      isLoading: isLoading ?? this.isLoading,
+    );
+  }
+}
+
+class MemoryNotifier extends AsyncNotifier<MemoryState> {
+  @override
+  Future<MemoryState> build() async {
+    final repo = ref.watch(memoryRepositoryProvider);
+    final results = await Future.wait<String>(<Future<String>>[
+      repo.readMemory(),
+      repo.getMemoryFilePath(),
+    ]);
+    return MemoryState(
+      content: results[0],
+      filePath: results[1],
+      isLoading: false,
+    );
+  }
+
+  Future<void> load() async {
+    final current = state.valueOrNull ?? const MemoryState();
+    state = AsyncData<MemoryState>(current.copyWith(isLoading: true));
+    final repo = ref.read(memoryRepositoryProvider);
+    final results = await Future.wait<String>(<Future<String>>[
+      repo.readMemory(),
+      repo.getMemoryFilePath(),
+    ]);
+    state = AsyncData<MemoryState>(
+      MemoryState(
+        content: results[0],
+        filePath: results[1],
+        isLoading: false,
+      ),
+    );
+  }
+
+  Future<String> save(String content, {int? maxChars}) async {
+    final current = state.valueOrNull ?? const MemoryState();
+    state = AsyncData<MemoryState>(current.copyWith(isLoading: true));
+    final repo = ref.read(memoryRepositoryProvider);
+    final saved = await repo.writeMemory(content, maxChars: maxChars);
+    final filePath = current.filePath.isNotEmpty
+        ? current.filePath
+        : await repo.getMemoryFilePath();
+    state = AsyncData<MemoryState>(
+      MemoryState(
+        content: saved,
+        filePath: filePath,
+        isLoading: false,
+      ),
+    );
+    return saved;
+  }
+
+  Future<void> clear() async {
+    final current = state.valueOrNull ?? const MemoryState();
+    state = AsyncData<MemoryState>(current.copyWith(isLoading: true));
+    final repo = ref.read(memoryRepositoryProvider);
+    await repo.clearMemory();
+    final filePath = current.filePath.isNotEmpty
+        ? current.filePath
+        : await repo.getMemoryFilePath();
+    state = AsyncData<MemoryState>(
+      MemoryState(
+        content: '',
+        filePath: filePath,
+        isLoading: false,
+      ),
+    );
+  }
+}
+
+final memoryProvider =
+    AsyncNotifierProvider<MemoryNotifier, MemoryState>(MemoryNotifier.new);
 
 // ---------------------------------------------------------------------------
 // Endpoints & Models
@@ -357,6 +501,9 @@ class ActiveChatState {
     this.liveUpdate,
     this.errorBanner,
     this.noticeBanner,
+    this.followUpSuggestions = const <String>[],
+    this.isGeneratingFollowUps = false,
+    this.memoryNotice,
   });
 
   final Conversation? conversation;
@@ -370,6 +517,9 @@ class ActiveChatState {
   final LlmTurnUpdate? liveUpdate;
   final String? errorBanner;
   final String? noticeBanner;
+  final List<String> followUpSuggestions;
+  final bool isGeneratingFollowUps;
+  final String? memoryNotice;
 
   ActiveChatState copyWith({
     Object? conversation = _unset,
@@ -383,6 +533,9 @@ class ActiveChatState {
     Object? liveUpdate = _unset,
     Object? errorBanner = _unset,
     Object? noticeBanner = _unset,
+    List<String>? followUpSuggestions,
+    bool? isGeneratingFollowUps,
+    Object? memoryNotice = _unset,
   }) {
     return ActiveChatState(
       conversation: identical(conversation, _unset)
@@ -409,6 +562,12 @@ class ActiveChatState {
       noticeBanner: identical(noticeBanner, _unset)
           ? this.noticeBanner
           : noticeBanner as String?,
+      followUpSuggestions: followUpSuggestions ?? this.followUpSuggestions,
+      isGeneratingFollowUps:
+          isGeneratingFollowUps ?? this.isGeneratingFollowUps,
+      memoryNotice: identical(memoryNotice, _unset)
+          ? this.memoryNotice
+          : memoryNotice as String?,
     );
   }
 }
@@ -416,10 +575,15 @@ class ActiveChatState {
 class ActiveChatNotifier extends AsyncNotifier<ActiveChatState> {
   StreamSubscription<LlmTurnUpdate>? _turnSubscription;
   CancellationToken? _cancelToken;
+  CancellationToken? _postGenCancelToken;
+  int _postGenEpoch = 0;
 
   @override
   Future<ActiveChatState> build() async {
-    ref.onDispose(_cancelActiveStream);
+    ref.onDispose(() {
+      _cancelActiveStream();
+      _cancelPostGeneration();
+    });
 
     ref.listen<AsyncValue<EndpointsState>>(
       endpointsStateProvider,
@@ -487,6 +651,12 @@ class ActiveChatNotifier extends AsyncNotifier<ActiveChatState> {
     }
   }
 
+  void _cancelPostGeneration() {
+    _postGenEpoch++;
+    _postGenCancelToken?.cancel();
+    _postGenCancelToken = null;
+  }
+
   void syncConversationTitle(String title) {
     final current = state.valueOrNull;
     final conv = current?.conversation;
@@ -498,6 +668,7 @@ class ActiveChatNotifier extends AsyncNotifier<ActiveChatState> {
 
   Future<void> startNewChat() async {
     _cancelActiveStream();
+    _cancelPostGeneration();
     final current = state.valueOrNull ?? const ActiveChatState();
     final settings =
         ref.read(settingsProvider).valueOrNull ?? AppSettings.defaults;
@@ -528,15 +699,18 @@ class ActiveChatNotifier extends AsyncNotifier<ActiveChatState> {
 
   Future<void> openConversation(String conversationId) async {
     _cancelActiveStream();
+    _cancelPostGeneration();
+    final epoch = _postGenEpoch;
     final convRepo = ref.read(conversationRepositoryProvider);
     final msgRepo = ref.read(messageRepositoryProvider);
     final endpointsState =
         ref.read(endpointsStateProvider).valueOrNull ?? const EndpointsState();
 
     final conversation = await convRepo.getConversation(conversationId);
-    if (conversation == null) return;
+    if (conversation == null || _postGenEpoch != epoch) return;
 
     final messages = await msgRepo.listMessages(conversationId);
+    if (_postGenEpoch != epoch) return;
 
     var endpointId = conversation.endpointId;
     var modelId = conversation.modelId;
@@ -556,6 +730,8 @@ class ActiveChatNotifier extends AsyncNotifier<ActiveChatState> {
         selectedEndpointId: endpointId,
         selectedModelId: modelId,
         toolsEnabled: conversation.toolsEnabled,
+        followUpSuggestions:
+            List<String>.unmodifiable(conversation.followUpSuggestions),
       ),
     );
   }
@@ -751,6 +927,18 @@ class ActiveChatNotifier extends AsyncNotifier<ActiveChatState> {
     state = AsyncData<ActiveChatState>(current.copyWith(noticeBanner: null));
   }
 
+  void dismissMemoryNotice() {
+    final current = state.valueOrNull;
+    if (current == null) return;
+    state = AsyncData<ActiveChatState>(current.copyWith(memoryNotice: null));
+  }
+
+  Future<void> sendFollowUp(String question) async {
+    final trimmed = question.trim();
+    if (trimmed.isEmpty) return;
+    await sendMessage(trimmed);
+  }
+
   Future<void> sendMessage(String rawText) async {
     final current = state.valueOrNull;
     if (current == null || current.isStreaming) return;
@@ -782,6 +970,8 @@ class ActiveChatNotifier extends AsyncNotifier<ActiveChatState> {
       return;
     }
 
+    _cancelPostGeneration();
+
     final settings =
         ref.read(settingsProvider).valueOrNull ?? AppSettings.defaults;
     final now = DateTime.now().toUtc();
@@ -804,6 +994,16 @@ class ActiveChatNotifier extends AsyncNotifier<ActiveChatState> {
             conversation,
           );
       unawaited(ref.read(conversationsProvider.notifier).refresh());
+    } else if (conversation.followUpSuggestions.isNotEmpty) {
+      conversation = conversation.copyWith(
+        followUpSuggestions: const <String>[],
+      );
+      unawaited(
+        ref
+            .read(conversationRepositoryProvider)
+            .updateFollowUps(conversation.id, const <String>[])
+            .catchError((Object _) {}),
+      );
     }
 
     final optimisticUserMessage = ChatMessage(
@@ -828,6 +1028,9 @@ class ActiveChatNotifier extends AsyncNotifier<ActiveChatState> {
         liveUpdate: const LlmTurnUpdate(),
         errorBanner: null,
         noticeBanner: null,
+        followUpSuggestions: const <String>[],
+        isGeneratingFollowUps: false,
+        memoryNotice: null,
       ),
     );
 
@@ -844,7 +1047,7 @@ class ActiveChatNotifier extends AsyncNotifier<ActiveChatState> {
           cancelToken: cancelToken,
         );
 
-    _listenToTurnStream(conversation.id, stream);
+    _listenToTurnStream(conversation.id, endpoint, modelId, stream);
   }
 
   Future<void> regenerateLastResponse() async {
@@ -859,12 +1062,30 @@ class ActiveChatNotifier extends AsyncNotifier<ActiveChatState> {
     final modelId = current.selectedModelId;
     if (endpoint == null || modelId == null || modelId.trim().isEmpty) return;
 
+    _cancelPostGeneration();
+
+    final clearedConversation = conversation.followUpSuggestions.isNotEmpty
+        ? conversation.copyWith(followUpSuggestions: const <String>[])
+        : conversation;
+    if (conversation.followUpSuggestions.isNotEmpty) {
+      unawaited(
+        ref
+            .read(conversationRepositoryProvider)
+            .updateFollowUps(conversation.id, const <String>[])
+            .catchError((Object _) {}),
+      );
+    }
+
     state = AsyncData<ActiveChatState>(
       current.copyWith(
+        conversation: clearedConversation,
         isStreaming: true,
         liveUpdate: const LlmTurnUpdate(),
         errorBanner: null,
         noticeBanner: null,
+        followUpSuggestions: const <String>[],
+        isGeneratingFollowUps: false,
+        memoryNotice: null,
       ),
     );
 
@@ -873,18 +1094,20 @@ class ActiveChatNotifier extends AsyncNotifier<ActiveChatState> {
 
     final stream =
         ref.read(chatOrchestratorProvider).regenerateLastAssistantMessage(
-              conversation: conversation,
+              conversation: clearedConversation,
               endpoint: endpoint,
               modelId: modelId,
               toolsEnabled: current.toolsEnabled,
               cancelToken: cancelToken,
             );
 
-    _listenToTurnStream(conversation.id, stream);
+    _listenToTurnStream(conversation.id, endpoint, modelId, stream);
   }
 
   void _listenToTurnStream(
     String conversationId,
+    EndpointConfig endpoint,
+    String modelId,
     Stream<LlmTurnUpdate> stream,
   ) {
     _turnSubscription?.cancel();
@@ -909,10 +1132,15 @@ class ActiveChatNotifier extends AsyncNotifier<ActiveChatState> {
           );
           _cancelToken = null;
           _turnSubscription = null;
-          if (update.persistedMessages.isEmpty) {
-            unawaited(_reloadMessages(conversationId));
-          }
           unawaited(ref.read(conversationsProvider.notifier).refresh());
+          unawaited(
+            _handleTurnCompleted(
+              conversationId: conversationId,
+              endpoint: endpoint,
+              modelId: modelId,
+              persistedMessages: update.persistedMessages,
+            ),
+          );
           return;
         }
 
@@ -958,6 +1186,181 @@ class ActiveChatNotifier extends AsyncNotifier<ActiveChatState> {
     );
   }
 
+  Future<void> _handleTurnCompleted({
+    required String conversationId,
+    required EndpointConfig endpoint,
+    required String modelId,
+    required List<ChatMessage> persistedMessages,
+  }) async {
+    var messages = persistedMessages;
+    if (messages.isEmpty) {
+      await _reloadMessages(conversationId);
+      final afterReload = state.valueOrNull;
+      if (afterReload == null ||
+          afterReload.conversation?.id != conversationId) {
+        return;
+      }
+      messages = afterReload.messages;
+    }
+
+    ChatMessage? lastUser;
+    ChatMessage? lastAssistant;
+    var userMessageCount = 0;
+    var lastUserIndex = -1;
+    var lastAssistantIndex = -1;
+
+    for (var i = 0; i < messages.length; i++) {
+      final msg = messages[i];
+      if (msg.role == MessageRole.user) {
+        userMessageCount++;
+        lastUser = msg;
+        lastUserIndex = i;
+      } else if (msg.role == MessageRole.assistant) {
+        lastAssistant = msg;
+        lastAssistantIndex = i;
+      }
+    }
+
+    if (lastAssistant == null ||
+        lastAssistantIndex < lastUserIndex ||
+        lastAssistant.status != MessageStatus.complete ||
+        lastAssistant.content.trim().isEmpty) {
+      return;
+    }
+
+    final currentCheck = state.valueOrNull;
+    if (currentCheck == null ||
+        currentCheck.conversation?.id != conversationId ||
+        currentCheck.isStreaming) {
+      return;
+    }
+
+    _cancelPostGeneration();
+    final epoch = _postGenEpoch;
+    final postCancelToken = CancellationToken();
+    _postGenCancelToken = postCancelToken;
+
+    bool isStillActive() {
+      if (postCancelToken.isCancelled || _postGenEpoch != epoch) {
+        return false;
+      }
+      final cur = state.valueOrNull;
+      return cur != null &&
+          cur.conversation?.id == conversationId &&
+          !cur.isStreaming;
+    }
+
+    final settings =
+        ref.read(settingsProvider).valueOrNull ?? AppSettings.defaults;
+    final postGenService = ref.read(postGenerationServiceProvider);
+    final completedAssistant = lastAssistant;
+    final completedUser = lastUser;
+
+    // 1. Follow-up question suggestions.
+    if (settings.followUpsEnabled) {
+      if (isStillActive()) {
+        final cur = state.valueOrNull;
+        if (cur != null) {
+          state = AsyncData<ActiveChatState>(
+            cur.copyWith(isGeneratingFollowUps: true),
+          );
+        }
+      }
+      unawaited(() async {
+        try {
+          final suggestions = await postGenService.generateFollowUps(
+            fallbackEndpoint: endpoint,
+            fallbackModelId: modelId,
+            recentMessages: messages,
+            cancelToken: postCancelToken,
+          );
+          if (postCancelToken.isCancelled) return;
+          final cleaned = List<String>.unmodifiable(
+            suggestions
+                .map((s) => s.trim())
+                .where((s) => s.isNotEmpty)
+                .take(3),
+          );
+          await ref
+              .read(conversationRepositoryProvider)
+              .updateFollowUps(conversationId, cleaned);
+          if (!isStillActive()) return;
+          final cur = state.valueOrNull;
+          if (cur == null) return;
+          state = AsyncData<ActiveChatState>(
+            cur.copyWith(
+              conversation: cur.conversation?.copyWith(
+                followUpSuggestions: cleaned,
+              ),
+              followUpSuggestions: cleaned,
+              isGeneratingFollowUps: false,
+            ),
+          );
+        } catch (_) {
+          if (!isStillActive()) return;
+          final cur = state.valueOrNull;
+          if (cur == null) return;
+          state = AsyncData<ActiveChatState>(
+            cur.copyWith(isGeneratingFollowUps: false),
+          );
+        }
+      }());
+    }
+
+    // 2. Selective local user memory update.
+    if (settings.memoryEnabled && completedUser != null) {
+      unawaited(() async {
+        try {
+          final result = await postGenService.maybeUpdateMemory(
+            fallbackEndpoint: endpoint,
+            fallbackModelId: modelId,
+            userPrompt: completedUser.content,
+            assistantResponse: completedAssistant.content,
+            cancelToken: postCancelToken,
+          );
+          if (postCancelToken.isCancelled) return;
+          if (result.updated) {
+            unawaited(ref.read(memoryProvider.notifier).load());
+            if (isStillActive()) {
+              final cur = state.valueOrNull;
+              if (cur != null) {
+                state = AsyncData<ActiveChatState>(
+                  cur.copyWith(memoryNotice: 'Memory updated'),
+                );
+              }
+            }
+          }
+        } catch (_) {
+          // Non-blocking auxiliary task; fail silently.
+        }
+      }());
+    }
+
+    // 3. Smart AI chat title on the first completed exchange.
+    if (userMessageCount == 1 && completedUser != null) {
+      unawaited(() async {
+        try {
+          final title = await postGenService.generateTitle(
+            fallbackEndpoint: endpoint,
+            fallbackModelId: modelId,
+            userPrompt: completedUser.content,
+            assistantResponse: completedAssistant.content,
+            cancelToken: postCancelToken,
+          );
+          if (postCancelToken.isCancelled) return;
+          final trimmedTitle = title?.trim();
+          if (trimmedTitle != null && trimmedTitle.isNotEmpty) {
+            await ref
+                .read(conversationsProvider.notifier)
+                .renameConversation(conversationId, trimmedTitle);
+          }
+        } catch (_) {
+          // Non-blocking auxiliary task; fail silently.
+        }
+      }());
+    }
+  }
+
   Future<void> _reloadMessages(String conversationId) async {
     final latest = state.valueOrNull;
     if (latest == null || latest.conversation?.id != conversationId) return;
@@ -972,12 +1375,14 @@ class ActiveChatNotifier extends AsyncNotifier<ActiveChatState> {
 
   void stopStreaming() {
     _cancelActiveStream();
+    _cancelPostGeneration();
     final current = state.valueOrNull;
     if (current == null) return;
     state = AsyncData<ActiveChatState>(
       current.copyWith(
         isStreaming: false,
         liveUpdate: null,
+        isGeneratingFollowUps: false,
       ),
     );
     final convId = current.conversation?.id;

@@ -94,6 +94,44 @@ abstract interface class LlmClient {
     bool includeUsage = true,
     CancellationToken? cancelToken,
   });
+
+  /// Executes a non-streaming chat completion request and returns the
+  /// assistant's response content.
+  Future<String> completeChat({
+    required EndpointConfig endpoint,
+    required String modelId,
+    required List<Map<String, dynamic>> messages,
+    double? temperature,
+    int? maxTokens,
+    CancellationToken? cancelToken,
+  });
+}
+
+/// Service for post-generation auxiliary tasks (chat titles, follow-up
+/// question suggestions, and selective user memory updates).
+abstract interface class PostGenerationService {
+  Future<String?> generateTitle({
+    required EndpointConfig fallbackEndpoint,
+    required String fallbackModelId,
+    required String userPrompt,
+    required String assistantResponse,
+    CancellationToken? cancelToken,
+  });
+
+  Future<List<String>> generateFollowUps({
+    required EndpointConfig fallbackEndpoint,
+    required String fallbackModelId,
+    required List<ChatMessage> recentMessages,
+    CancellationToken? cancelToken,
+  });
+
+  Future<MemoryUpdateResult> maybeUpdateMemory({
+    required EndpointConfig fallbackEndpoint,
+    required String fallbackModelId,
+    required String userPrompt,
+    required String assistantResponse,
+    CancellationToken? cancelToken,
+  });
 }
 
 /// High-level chat turn coordinator managing persistence, streaming, thinking

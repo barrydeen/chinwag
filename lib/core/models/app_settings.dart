@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+const Object _unset = Object();
+
 /// User-selectable color theme preference.
 enum AppThemeMode {
   system('system'),
@@ -30,9 +32,23 @@ class AppSettings {
     this.videoMaxFrames = 6,
     this.videoSendRawDefault = false,
     this.defaultSystemPrompt = '',
+    this.auxEndpointId,
+    this.auxModelId,
+    this.memoryEnabled = true,
+    this.memoryMaxChars = defaultMemoryMaxChars,
+    this.followUpsEnabled = true,
   });
 
   static const AppSettings defaults = AppSettings();
+  static const int minMemoryMaxChars = 200;
+  static const int maxMemoryMaxChars = 50000;
+  static const int defaultMemoryMaxChars = 2000;
+
+  static int clampMemoryMaxChars(int value) {
+    if (value < minMemoryMaxChars) return minMemoryMaxChars;
+    if (value > maxMemoryMaxChars) return maxMemoryMaxChars;
+    return value;
+  }
 
   final AppThemeMode themeMode;
 
@@ -47,6 +63,28 @@ class AppSettings {
   final bool videoSendRawDefault;
   final String defaultSystemPrompt;
 
+  /// Optional auxiliary endpoint ID used for chat titles, follow-ups, and memory.
+  final String? auxEndpointId;
+
+  /// Optional auxiliary model ID used with [auxEndpointId].
+  final String? auxModelId;
+
+  /// Whether selective local user memory is enabled.
+  final bool memoryEnabled;
+
+  /// Maximum character budget for the local user memory document (`200..50000`).
+  final int memoryMaxChars;
+
+  /// Whether 3 follow-up question suggestions are generated after each turn.
+  final bool followUpsEnabled;
+
+  /// Whether a dedicated auxiliary model is configured.
+  bool get hasAuxModel {
+    final ep = auxEndpointId?.trim();
+    final model = auxModelId?.trim();
+    return ep != null && ep.isNotEmpty && model != null && model.isNotEmpty;
+  }
+
   AppSettings copyWith({
     AppThemeMode? themeMode,
     String? searxngBaseUrl,
@@ -56,7 +94,24 @@ class AppSettings {
     int? videoMaxFrames,
     bool? videoSendRawDefault,
     String? defaultSystemPrompt,
+    Object? auxEndpointId = _unset,
+    Object? auxModelId = _unset,
+    bool clearAuxModel = false,
+    bool? memoryEnabled,
+    int? memoryMaxChars,
+    bool? followUpsEnabled,
   }) {
+    final resolvedAuxEndpointId = clearAuxModel
+        ? null
+        : (identical(auxEndpointId, _unset)
+            ? this.auxEndpointId
+            : auxEndpointId as String?);
+    final resolvedAuxModelId = clearAuxModel
+        ? null
+        : (identical(auxModelId, _unset)
+            ? this.auxModelId
+            : auxModelId as String?);
+
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
       searxngBaseUrl: searxngBaseUrl ?? this.searxngBaseUrl,
@@ -66,6 +121,13 @@ class AppSettings {
       videoMaxFrames: videoMaxFrames ?? this.videoMaxFrames,
       videoSendRawDefault: videoSendRawDefault ?? this.videoSendRawDefault,
       defaultSystemPrompt: defaultSystemPrompt ?? this.defaultSystemPrompt,
+      auxEndpointId: resolvedAuxEndpointId,
+      auxModelId: resolvedAuxModelId,
+      memoryEnabled: memoryEnabled ?? this.memoryEnabled,
+      memoryMaxChars: memoryMaxChars != null
+          ? clampMemoryMaxChars(memoryMaxChars)
+          : this.memoryMaxChars,
+      followUpsEnabled: followUpsEnabled ?? this.followUpsEnabled,
     );
   }
 
@@ -79,10 +141,23 @@ class AppSettings {
       'video_max_frames': videoMaxFrames.toString(),
       'video_send_raw_default': videoSendRawDefault ? 'true' : 'false',
       'default_system_prompt': defaultSystemPrompt,
+      'aux_endpoint_id': auxEndpointId?.trim() ?? '',
+      'aux_model_id': auxModelId?.trim() ?? '',
+      'memory_enabled': memoryEnabled ? 'true' : 'false',
+      'memory_max_chars': clampMemoryMaxChars(memoryMaxChars).toString(),
+      'follow_ups_enabled': followUpsEnabled ? 'true' : 'false',
     };
   }
 
   factory AppSettings.fromKeyValueMap(Map<String, String> values) {
+    String? nonEmptyOrNull(String? raw) {
+      final trimmed = raw?.trim();
+      if (trimmed == null || trimmed.isEmpty) {
+        return null;
+      }
+      return trimmed;
+    }
+
     return AppSettings(
       themeMode: AppThemeMode.fromDbValue(values['theme_mode'] ?? 'system'),
       searxngBaseUrl: values['searxng_base_url'] ?? '',
@@ -96,6 +171,13 @@ class AppSettings {
       videoSendRawDefault:
           (values['video_send_raw_default'] ?? 'false') == 'true',
       defaultSystemPrompt: values['default_system_prompt'] ?? '',
+      auxEndpointId: nonEmptyOrNull(values['aux_endpoint_id']),
+      auxModelId: nonEmptyOrNull(values['aux_model_id']),
+      memoryEnabled: (values['memory_enabled'] ?? 'true') == 'true',
+      memoryMaxChars: clampMemoryMaxChars(
+        int.tryParse(values['memory_max_chars'] ?? '') ?? defaultMemoryMaxChars,
+      ),
+      followUpsEnabled: (values['follow_ups_enabled'] ?? 'true') == 'true',
     );
   }
 
@@ -110,7 +192,12 @@ class AppSettings {
             other.imageJpegQuality == imageJpegQuality &&
             other.videoMaxFrames == videoMaxFrames &&
             other.videoSendRawDefault == videoSendRawDefault &&
-            other.defaultSystemPrompt == defaultSystemPrompt;
+            other.defaultSystemPrompt == defaultSystemPrompt &&
+            other.auxEndpointId == auxEndpointId &&
+            other.auxModelId == auxModelId &&
+            other.memoryEnabled == memoryEnabled &&
+            other.memoryMaxChars == memoryMaxChars &&
+            other.followUpsEnabled == followUpsEnabled;
   }
 
   @override
@@ -123,5 +210,10 @@ class AppSettings {
         videoMaxFrames,
         videoSendRawDefault,
         defaultSystemPrompt,
+        auxEndpointId,
+        auxModelId,
+        memoryEnabled,
+        memoryMaxChars,
+        followUpsEnabled,
       );
 }

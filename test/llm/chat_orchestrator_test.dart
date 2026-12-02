@@ -37,6 +37,8 @@ class _InMemoryEndpointRepo implements EndpointRepository {
 
 class _InMemoryConversationRepo implements ConversationRepository {
   final Map<String, Conversation> conversations = <String, Conversation>{};
+  final List<({String conversationId, List<String> suggestions})>
+      followUpUpdates = <({String conversationId, List<String> suggestions})>[];
 
   @override
   Future<void> saveConversation(Conversation conversation) async {
@@ -55,6 +57,22 @@ class _InMemoryConversationRepo implements ConversationRepository {
   }
 
   @override
+  Future<void> updateFollowUps(
+    String conversationId,
+    List<String> suggestions,
+  ) async {
+    followUpUpdates.add(
+      (conversationId: conversationId, suggestions: List<String>.of(suggestions)),
+    );
+    final existing = conversations[conversationId];
+    if (existing != null) {
+      conversations[conversationId] = existing.copyWith(
+        followUpSuggestions: List<String>.unmodifiable(suggestions),
+      );
+    }
+  }
+
+  @override
   Future<void> touchConversation(String id, DateTime updatedAt) async {
     final existing = conversations[id];
     if (existing != null) {
@@ -64,6 +82,33 @@ class _InMemoryConversationRepo implements ConversationRepository {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _InMemoryMemoryRepo implements MemoryRepository {
+  _InMemoryMemoryRepo([this.content = '']);
+
+  String content;
+
+  @override
+  Future<String> readMemory() async => content;
+
+  @override
+  Future<String> writeMemory(String newContent, {int? maxChars}) async {
+    var trimmed = newContent.trim();
+    if (maxChars != null && trimmed.length > maxChars) {
+      trimmed = trimmed.substring(0, maxChars).trimRight();
+    }
+    content = trimmed;
+    return content;
+  }
+
+  @override
+  Future<void> clearMemory() async {
+    content = '';
+  }
+
+  @override
+  Future<String> getMemoryFilePath() async => '/tmp/memory.md';
 }
 
 class _InMemoryMessageRepo implements MessageRepository {
@@ -176,10 +221,22 @@ class _FakeLlmClient implements LlmClient {
   final List<List<ToolDefinition>> receivedToolsPerCall =
       <List<ToolDefinition>>[];
   final List<List<ChatMessage>> receivedHistoryPerCall = <List<ChatMessage>>[];
+  final List<String?> receivedSystemPrompts = <String?>[];
 
   @override
   Future<List<RemoteModelInfo>> fetchModels(EndpointConfig endpoint) async =>
       const <RemoteModelInfo>[];
+
+  @override
+  Future<String> completeChat({
+    required EndpointConfig endpoint,
+    required String modelId,
+    required List<Map<String, dynamic>> messages,
+    double? temperature,
+    int? maxTokens,
+    CancellationToken? cancelToken,
+  }) async =>
+      '';
 
   @override
   Stream<LlmStreamEvent> streamChatCompletion({
@@ -194,6 +251,7 @@ class _FakeLlmClient implements LlmClient {
     callCount++;
     receivedToolsPerCall.add(tools);
     receivedHistoryPerCall.add(messages);
+    receivedSystemPrompts.add(systemPrompt);
     return _handler(
       endpoint: endpoint,
       modelId: modelId,
@@ -692,6 +750,180 @@ void main() {
       expect(persisted[0].id, 'u1');
       expect(persisted[1].content, 'Fresh autumn river');
       expect(persisted[1].id, isNot('a1'));
+    });
+
+    test('injects user memory into system prompt when enabled and skips when disabled',
+        () async {
+      final memoryRepo = _InMemoryMemoryRepo(
+        '- User is a Flutter engineer named Barry\n- Prefers concise answers',
+      );
+      settingsRepo.current = AppSettings.defaults.copyWith(
+        defaultSystemPrompt: 'Be helpful.',
+        memoryEnabled: true,
+      );
+
+      final llmClient = _FakeLlmClient(({
+        required endpoint,
+        required modelId,
+        required messages,
+        systemPrompt,
+        required tools,
+        required includeUsage,
+        cancelToken,
+      }) async* {
+        yield const ContentDeltaEvent('OK');
+        yield const FinishEvent('stop');
+      });
+
+      final orchestrator = ChatOrchestratorImpl(
+        llmClient: llmClient,
+        conversationRepository: convoRepo,
+        messageRepository: messageRepo,
+        endpointRepository: endpointRepo,
+        settingsRepository: settingsRepo,
+        toolRegistry: _FakeToolRegistry(
+          definitions: const <ToolDefinition>[],
+          handler: (_, _) => throw UnimplementedError(),
+        ),
+        memoryRepository: memoryRepo,
+      );
+
+      await orchestrator
+          .sendUserMessage(
+            conversation: conversation,
+            endpoint: endpoint,
+            modelId: 'm1',
+            text: 'Hello',
+            toolsEnabled: false,
+          )
+          .toList();
+
+      final enabledPrompt = llmClient.receivedSystemPrompts.last;
+      expect(enabledPrompt, isNotNull);
+      expect(enabledPrompt, startsWith('Be helpful.\n\n'));
+      expect(
+        enabledPrompt,
+        contains(
+          '<user_memory>\n'
+          '- User is a Flutter engineer named Barry\n'
+          '- Prefers concise answers\n'
+          '</user_memory>',
+        ),
+      );
+
+      // Now disable memory and verify it is NOT injected.
+      settingsRepo.current = settingsRepo.current.copyWith(memoryEnabled: false);
+      await orchestrator
+          .sendUserMessage(
+            conversation: conversation,
+            endpoint: endpoint,
+            modelId: 'm1',
+            text: 'Second turn',
+            toolsEnabled: false,
+          )
+          .toList();
+
+      expect(llmClient.receivedSystemPrompts.last, 'Be helpful.');
+
+      // Re-enable memory with empty default system prompt -> memory block alone.
+      settingsRepo.current = settingsRepo.current.copyWith(
+        memoryEnabled: true,
+        defaultSystemPrompt: '',
+      );
+      await orchestrator
+          .sendUserMessage(
+            conversation: conversation,
+            endpoint: endpoint,
+            modelId: 'm1',
+            text: 'Third turn',
+            toolsEnabled: false,
+          )
+          .toList();
+
+      final memoryOnlyPrompt = llmClient.receivedSystemPrompts.last;
+      expect(memoryOnlyPrompt, isNotNull);
+      expect(memoryOnlyPrompt, contains('<user_memory>'));
+      expect(memoryOnlyPrompt, contains('Barry'));
+    });
+
+    test('clears stale follow-up suggestions on sendUserMessage and regenerate',
+        () async {
+      await convoRepo.saveConversation(
+        conversation.copyWith(
+          followUpSuggestions: const <String>[
+            'Old follow-up 1?',
+            'Old follow-up 2?',
+            'Old follow-up 3?',
+          ],
+        ),
+      );
+
+      final llmClient = _FakeLlmClient(({
+        required endpoint,
+        required modelId,
+        required messages,
+        systemPrompt,
+        required tools,
+        required includeUsage,
+        cancelToken,
+      }) async* {
+        yield const ContentDeltaEvent('Answer');
+        yield const FinishEvent('stop');
+      });
+
+      final orchestrator = ChatOrchestratorImpl(
+        llmClient: llmClient,
+        conversationRepository: convoRepo,
+        messageRepository: messageRepo,
+        endpointRepository: endpointRepo,
+        settingsRepository: settingsRepo,
+        toolRegistry: _FakeToolRegistry(
+          definitions: const <ToolDefinition>[],
+          handler: (_, _) => throw UnimplementedError(),
+        ),
+      );
+
+      await orchestrator
+          .sendUserMessage(
+            conversation: (await convoRepo.getConversation(conversation.id))!,
+            endpoint: endpoint,
+            modelId: 'm1',
+            text: 'New question',
+            toolsEnabled: false,
+          )
+          .toList();
+
+      expect(
+        (await convoRepo.getConversation(conversation.id))!.followUpSuggestions,
+        isEmpty,
+      );
+      expect(convoRepo.followUpUpdates, hasLength(1));
+      expect(convoRepo.followUpUpdates.single.suggestions, isEmpty);
+
+      // Repopulate stale follow-ups and regenerate.
+      await convoRepo.updateFollowUps(
+        conversation.id,
+        const <String>['Stale follow-up?'],
+      );
+      expect(
+        (await convoRepo.getConversation(conversation.id))!.followUpSuggestions,
+        hasLength(1),
+      );
+
+      await orchestrator
+          .regenerateLastAssistantMessage(
+            conversation: (await convoRepo.getConversation(conversation.id))!,
+            endpoint: endpoint,
+            modelId: 'm1',
+            toolsEnabled: false,
+          )
+          .toList();
+
+      expect(
+        (await convoRepo.getConversation(conversation.id))!.followUpSuggestions,
+        isEmpty,
+      );
+      expect(convoRepo.followUpUpdates.last.suggestions, isEmpty);
     });
   });
 }

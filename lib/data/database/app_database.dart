@@ -28,7 +28,7 @@ class AppDatabase {
     );
   }
 
-  static const int schemaVersion = 1;
+  static const int schemaVersion = 2;
   static const String defaultDatabaseName = 'firth.db';
 
   static const String tableEndpoints = 'endpoints';
@@ -70,6 +70,7 @@ class AppDatabase {
         singleInstance: _singleInstance,
         onConfigure: _onConfigure,
         onCreate: _onCreate,
+        onUpgrade: _onUpgrade,
       ),
     );
     _db = db;
@@ -132,6 +133,7 @@ class AppDatabase {
         model_id TEXT,
         system_prompt TEXT,
         tools_enabled INTEGER NOT NULL DEFAULT 1,
+        follow_ups_json TEXT,
         created_at INTEGER NOT NULL,
         updated_at INTEGER NOT NULL
       )
@@ -203,6 +205,20 @@ class AppDatabase {
         value TEXT NOT NULL
       )
     ''');
+  }
+
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      final columns = await db.rawQuery(
+        'PRAGMA table_info($tableConversations)',
+      );
+      final hasFollowUps = columns.any((col) => col['name'] == 'follow_ups_json');
+      if (!hasFollowUps) {
+        await db.execute(
+          'ALTER TABLE $tableConversations ADD COLUMN follow_ups_json TEXT',
+        );
+      }
+    }
   }
 
   /// Closes the underlying database connection if open.

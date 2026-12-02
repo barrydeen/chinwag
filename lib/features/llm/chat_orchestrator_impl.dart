@@ -21,6 +21,7 @@ class ChatOrchestratorImpl implements ChatOrchestrator {
     required this._endpointRepository,
     required this._settingsRepository,
     required this._toolRegistry,
+    this._memoryRepository,
     this.maxToolRounds = 5,
     Uuid? uuid,
     DateTime Function()? now,
@@ -39,6 +40,7 @@ class ChatOrchestratorImpl implements ChatOrchestrator {
   final EndpointRepository _endpointRepository;
   final SettingsRepository _settingsRepository;
   final ToolRegistry _toolRegistry;
+  final MemoryRepository? _memoryRepository;
   final Uuid _uuid;
   final DateTime Function() _now;
   final int Function() _monotonicNowMs;
@@ -128,6 +130,11 @@ class ChatOrchestratorImpl implements ChatOrchestrator {
       );
     }
 
+    await _conversationRepository.updateFollowUps(
+      conversation.id,
+      const <String>[],
+    );
+
     await _conversationRepository.touchConversation(
       conversation.id,
       userCreatedAt,
@@ -177,6 +184,11 @@ class ChatOrchestratorImpl implements ChatOrchestrator {
       );
     }
 
+    await _conversationRepository.updateFollowUps(
+      conversation.id,
+      const <String>[],
+    );
+
     yield LlmTurnUpdate(
       persistedMessages: List<ChatMessage>.unmodifiable(history),
     );
@@ -200,7 +212,10 @@ class ChatOrchestratorImpl implements ChatOrchestrator {
     required CancellationToken? cancelToken,
   }) async* {
     final settings = await _settingsRepository.loadSettings();
-    final systemPrompt = _resolveSystemPrompt(conversation, settings);
+    final systemPrompt = await _resolveEffectiveSystemPrompt(
+      conversation,
+      settings,
+    );
 
     String? noticeMessage;
     var activeTools = const <ToolDefinition>[];
@@ -769,6 +784,41 @@ class ChatOrchestratorImpl implements ChatOrchestrator {
         speedTracker.recordText(item.delta);
       }
     }
+  }
+
+  Future<String?> _resolveEffectiveSystemPrompt(
+    Conversation conversation,
+    AppSettings settings,
+  ) async {
+    final basePrompt = _resolveSystemPrompt(conversation, settings);
+    final memoryRepository = _memoryRepository;
+    if (!settings.memoryEnabled || memoryRepository == null) {
+      return basePrompt;
+    }
+
+    String memory;
+    try {
+      memory = (await memoryRepository.readMemory()).trim();
+    } catch (_) {
+      return basePrompt;
+    }
+
+    if (memory.isEmpty) {
+      return basePrompt;
+    }
+
+    final memoryBlock =
+        'The following notes contain remembered facts about the user from past '
+        'conversations. Use them naturally when relevant without unnecessarily '
+        'announcing or referencing that you have memory.\n'
+        '<user_memory>\n'
+        '$memory\n'
+        '</user_memory>';
+
+    if (basePrompt == null || basePrompt.isEmpty) {
+      return memoryBlock;
+    }
+    return '$basePrompt\n\n$memoryBlock';
   }
 
   static String? _resolveSystemPrompt(

@@ -18,6 +18,7 @@ List<Override> createAppOverrides({
   AppDatabase? database,
   AttachmentStorage? attachmentStorage,
   NativeMediaBridge? mediaBridge,
+  MemoryRepository? memoryRepository,
 }) {
   final db = database ?? AppDatabase();
   final storage = attachmentStorage ?? LocalAttachmentStorage();
@@ -30,7 +31,14 @@ List<Override> createAppOverrides({
   );
   final messageRepo = SqliteMessageRepository(db);
   final settingsRepo = SqliteSettingsRepository(db);
+  final memoryRepo = memoryRepository ?? FileMemoryRepository();
   final llmClient = OpenAiLlmClient(endpointRepository: endpointRepo);
+  final postGenerationService = PostGenerationServiceImpl(
+    llmClient: llmClient,
+    endpointRepository: endpointRepo,
+    settingsRepository: settingsRepo,
+    memoryRepository: memoryRepo,
+  );
   final toolRegistry = DefaultToolRegistry();
   final mediaProcessor = MediaProcessorImpl(
     storage: storage,
@@ -43,6 +51,7 @@ List<Override> createAppOverrides({
     endpointRepository: endpointRepo,
     settingsRepository: settingsRepo,
     toolRegistry: toolRegistry,
+    memoryRepository: memoryRepo,
   );
 
   return <Override>[
@@ -58,7 +67,9 @@ List<Override> createAppOverrides({
     conversationRepositoryProvider.overrideWithValue(conversationRepo),
     messageRepositoryProvider.overrideWithValue(messageRepo),
     settingsRepositoryProvider.overrideWithValue(settingsRepo),
+    memoryRepositoryProvider.overrideWithValue(memoryRepo),
     llmClientProvider.overrideWithValue(llmClient),
+    postGenerationServiceProvider.overrideWithValue(postGenerationService),
     toolRegistryProvider.overrideWithValue(toolRegistry),
     mediaProcessorProvider.overrideWithValue(mediaProcessor),
     chatOrchestratorProvider.overrideWithValue(orchestrator),

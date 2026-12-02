@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -123,6 +124,233 @@ class OpenAiLlmClient implements LlmClient {
         client.close();
       }
     }
+  }
+
+  static final RegExp _strayClosingTagPattern = RegExp(
+    r'</(?:think|thought|reasoning)>',
+    caseSensitive: false,
+  );
+
+  /// Strips leading and inline reasoning tag blocks (`<think>...</think>`,
+  /// `<thought>...</thought>`, `<reasoning>...</reasoning>`, case-insensitive)
+  /// from a completed response string so auxiliary reasoning models return
+  /// clean, parseable text.
+  static String stripReasoningBlocks(String raw) {
+    if (raw.isEmpty) return '';
+    final parser = ThinkingStreamParser();
+    final buffer = StringBuffer();
+    for (final event in parser.addContent(raw)) {
+      if (event is ContentDeltaEvent) {
+        buffer.write(event.delta);
+      }
+    }
+    for (final event in parser.flush()) {
+      if (event is ContentDeltaEvent) {
+        buffer.write(event.delta);
+      }
+    }
+
+    var result = buffer.toString();
+    // Some local reasoning templates inject `<think>` into the prompt, so the
+    // completion begins with reasoning followed by an unmatched `</think>`.
+    final matches = _strayClosingTagPattern.allMatches(result).toList();
+    if (matches.isNotEmpty) {
+      result = result.substring(matches.last.end);
+    }
+    return result;
+  }
+
+  @override
+  Future<String> completeChat({
+    required EndpointConfig endpoint,
+    required String modelId,
+    required List<Map<String, dynamic>> messages,
+    double? temperature,
+    int? maxTokens,
+    CancellationToken? cancelToken,
+  }) async {
+    if (cancelToken?.isCancelled ?? false) {
+      throw const LlmException('Request cancelled.', isCancelled: true);
+    }
+
+    final uri = _buildEndpointUri(endpoint, '/chat/completions');
+    final client = _injectedClient ?? http.Client();
+    final ownsClient = _injectedClient == null;
+    var clientClosed = false;
+
+    void closeOwnedClient() {
+      if (ownsClient && !clientClosed) {
+        clientClosed = true;
+        client.close();
+      }
+    }
+
+    final payload = <String, Object?>{
+      'model': modelId,
+      'messages': messages,
+      'stream': false,
+      'temperature': ?temperature,
+      'max_tokens': ?maxTokens,
+    };
+
+    final request = http.Request('POST', uri)
+      ..headers.addAll(
+        _buildHeaders(
+          endpoint,
+          accept: 'application/json',
+          contentType: 'application/json',
+        ),
+      )
+      ..body = jsonEncode(payload);
+
+    final completer = Completer<String>();
+    StreamSubscription<List<int>>? bodySubscription;
+    Completer<void>? bodyDone;
+
+    void onCancel() {
+      unawaited(bodySubscription?.cancel());
+      if (bodyDone != null && !bodyDone!.isCompleted) {
+        bodyDone!.complete();
+      }
+      closeOwnedClient();
+      if (!completer.isCompleted) {
+        completer.completeError(
+          const LlmException('Request cancelled.', isCancelled: true),
+        );
+      }
+    }
+
+    cancelToken?.addListener(onCancel);
+
+    unawaited(() async {
+      try {
+        final streamedResponse =
+            await client.send(request).timeout(_requestTimeout);
+
+        if (cancelToken?.isCancelled ?? false) {
+          unawaited(streamedResponse.stream.drain<void>().catchError((_) {}));
+          if (!completer.isCompleted) {
+            completer.completeError(
+              const LlmException('Request cancelled.', isCancelled: true),
+            );
+          }
+          return;
+        }
+
+        final bytes = BytesBuilder(copy: false);
+        final localBodyDone = Completer<void>();
+        bodyDone = localBodyDone;
+        bodySubscription = streamedResponse.stream.listen(
+          bytes.add,
+          onError: (Object error, StackTrace stackTrace) {
+            if (!localBodyDone.isCompleted) {
+              localBodyDone.completeError(error, stackTrace);
+            }
+          },
+          onDone: () {
+            if (!localBodyDone.isCompleted) {
+              localBodyDone.complete();
+            }
+          },
+          cancelOnError: true,
+        );
+
+        await localBodyDone.future.timeout(_requestTimeout);
+
+        if (cancelToken?.isCancelled ?? false) {
+          if (!completer.isCompleted) {
+            completer.completeError(
+              const LlmException('Request cancelled.', isCancelled: true),
+            );
+          }
+          return;
+        }
+
+        final rawBody = utf8.decode(bytes.takeBytes(), allowMalformed: true);
+        if (streamedResponse.statusCode < 200 ||
+            streamedResponse.statusCode >= 300) {
+          final msg = _extractErrorMessage(rawBody) ??
+              'Server returned HTTP ${streamedResponse.statusCode}.';
+          throw LlmException(
+            msg,
+            statusCode: streamedResponse.statusCode,
+            responseBody: rawBody,
+          );
+        }
+
+        final text = _parseCompletionResponse(rawBody);
+        if (!completer.isCompleted) {
+          completer.complete(text);
+        }
+      } on LlmException catch (error) {
+        if (!completer.isCompleted) {
+          completer.completeError(error);
+        }
+      } on TimeoutException {
+        if (!completer.isCompleted) {
+          completer.completeError(
+            const LlmException('Timed out waiting for completion response.'),
+          );
+        }
+      } catch (error) {
+        if (!completer.isCompleted) {
+          if (cancelToken?.isCancelled ?? false) {
+            completer.completeError(
+              const LlmException('Request cancelled.', isCancelled: true),
+            );
+          } else {
+            completer.completeError(
+              LlmException('Failed to complete chat: $error'),
+            );
+          }
+        }
+      } finally {
+        cancelToken?.removeListener(onCancel);
+        await bodySubscription?.cancel();
+        closeOwnedClient();
+      }
+    }());
+
+    return completer.future;
+  }
+
+  String _parseCompletionResponse(String rawBody) {
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(rawBody);
+    } catch (error) {
+      throw LlmException('Invalid JSON in /chat/completions response: $error');
+    }
+
+    if (decoded is! Map) {
+      throw const LlmException('Unexpected non-object JSON response.');
+    }
+
+    final map = Map<String, dynamic>.from(decoded);
+    final inlineError = map['error'];
+    if (inlineError != null) {
+      final msg = inlineError is Map
+          ? (inlineError['message']?.toString() ?? inlineError.toString())
+          : inlineError.toString();
+      throw LlmException(msg);
+    }
+
+    final choices = map['choices'];
+    if (choices is! List || choices.isEmpty || choices.first is! Map) {
+      throw const LlmException(
+        'Unexpected /chat/completions response: missing choices.',
+      );
+    }
+
+    final firstChoice = Map<String, dynamic>.from(choices.first as Map);
+    final messageRaw = firstChoice['message'] ?? firstChoice['delta'];
+    if (messageRaw is! Map) {
+      return '';
+    }
+
+    final message = Map<String, dynamic>.from(messageRaw);
+    final rawContent = _extractContentText(message['content']) ?? '';
+    return stripReasoningBlocks(rawContent).trim();
   }
 
   @override
@@ -604,6 +832,8 @@ class OpenAiLlmClient implements LlmClient {
         if (part is String) {
           buffer.write(part);
         } else if (part is Map) {
+          final type = part['type']?.toString().toLowerCase();
+          if (type == 'thinking' || type == 'reasoning') continue;
           final text = part['text'];
           if (text is String) {
             buffer.write(text);

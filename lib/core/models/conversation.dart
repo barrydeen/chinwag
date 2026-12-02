@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 
 const Object _unset = Object();
@@ -12,6 +14,7 @@ class Conversation {
     this.modelId,
     this.systemPrompt,
     this.toolsEnabled = true,
+    this.followUpSuggestions = const <String>[],
     required this.createdAt,
     required this.updatedAt,
   });
@@ -22,6 +25,7 @@ class Conversation {
   final String? modelId;
   final String? systemPrompt;
   final bool toolsEnabled;
+  final List<String> followUpSuggestions;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -32,6 +36,7 @@ class Conversation {
     Object? modelId = _unset,
     Object? systemPrompt = _unset,
     bool? toolsEnabled,
+    List<String>? followUpSuggestions,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -46,6 +51,7 @@ class Conversation {
           ? this.systemPrompt
           : systemPrompt as String?,
       toolsEnabled: toolsEnabled ?? this.toolsEnabled,
+      followUpSuggestions: followUpSuggestions ?? this.followUpSuggestions,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -59,12 +65,32 @@ class Conversation {
       'model_id': modelId,
       'system_prompt': systemPrompt,
       'tools_enabled': toolsEnabled ? 1 : 0,
+      'follow_ups_json':
+          followUpSuggestions.isEmpty ? null : jsonEncode(followUpSuggestions),
       'created_at': createdAt.toUtc().millisecondsSinceEpoch,
       'updated_at': updatedAt.toUtc().millisecondsSinceEpoch,
     };
   }
 
   factory Conversation.fromMap(Map<String, Object?> map) {
+    final followUpsJson = map['follow_ups_json'] as String?;
+    var parsedFollowUps = const <String>[];
+    if (followUpsJson != null && followUpsJson.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(followUpsJson);
+        if (decoded is List) {
+          parsedFollowUps = List<String>.unmodifiable(
+            decoded
+                .whereType<String>()
+                .map((s) => s.trim())
+                .where((s) => s.isNotEmpty),
+          );
+        }
+      } catch (_) {
+        // Ignore malformed JSON and fall back to an empty suggestion list.
+      }
+    }
+
     return Conversation(
       id: map['id']! as String,
       title: map['title']! as String,
@@ -72,6 +98,7 @@ class Conversation {
       modelId: map['model_id'] as String?,
       systemPrompt: map['system_prompt'] as String?,
       toolsEnabled: (map['tools_enabled'] as int? ?? 1) != 0,
+      followUpSuggestions: parsedFollowUps,
       createdAt: DateTime.fromMillisecondsSinceEpoch(
         map['created_at']! as int,
         isUtc: true,
@@ -93,6 +120,7 @@ class Conversation {
             other.modelId == modelId &&
             other.systemPrompt == systemPrompt &&
             other.toolsEnabled == toolsEnabled &&
+            listEquals(other.followUpSuggestions, followUpSuggestions) &&
             other.createdAt == createdAt &&
             other.updatedAt == updatedAt;
   }
@@ -105,6 +133,7 @@ class Conversation {
         modelId,
         systemPrompt,
         toolsEnabled,
+        Object.hashAll(followUpSuggestions),
         createdAt,
         updatedAt,
       );

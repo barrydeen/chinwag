@@ -195,6 +195,20 @@ class FakeConversationRepository implements ConversationRepository {
   }
 
   @override
+  Future<void> updateFollowUps(
+    String conversationId,
+    List<String> suggestions,
+  ) async {
+    final c = _conversations[conversationId];
+    if (c == null) return;
+    _conversations[conversationId] = c.copyWith(
+      followUpSuggestions: List<String>.unmodifiable(
+        suggestions.map((s) => s.trim()).where((s) => s.isNotEmpty),
+      ),
+    );
+  }
+
+  @override
   Future<void> touchConversation(String id, DateTime updatedAt) async {
     final c = _conversations[id];
     if (c == null) return;
@@ -295,6 +309,110 @@ class FakeLlmClient implements LlmClient {
     CancellationToken? cancelToken,
   }) {
     return const Stream<LlmStreamEvent>.empty();
+  }
+
+  @override
+  Future<String> completeChat({
+    required EndpointConfig endpoint,
+    required String modelId,
+    required List<Map<String, dynamic>> messages,
+    double? temperature,
+    int? maxTokens,
+    CancellationToken? cancelToken,
+  }) async {
+    return '';
+  }
+}
+
+class FakeMemoryRepository implements MemoryRepository {
+  FakeMemoryRepository({
+    String initialContent = '',
+    this.filePath = '/mock/app_support/memory.md',
+  }) : _content = initialContent;
+
+  String _content;
+  final String filePath;
+
+  String get current => _content;
+
+  @override
+  Future<String> readMemory() async => _content;
+
+  @override
+  Future<String> writeMemory(String content, {int? maxChars}) async {
+    var normalized = content.trim();
+    if (maxChars != null && normalized.length > maxChars) {
+      normalized = normalized.substring(0, maxChars).trimRight();
+    }
+    _content = normalized;
+    return _content;
+  }
+
+  @override
+  Future<void> clearMemory() async {
+    _content = '';
+  }
+
+  @override
+  Future<String> getMemoryFilePath() async => filePath;
+}
+
+class FakePostGenerationService implements PostGenerationService {
+  FakePostGenerationService({
+    this.nextTitle,
+    this.nextFollowUps = const <String>[],
+    this.nextMemoryResult = const MemoryUpdateResult(
+      updated: false,
+      memory: '',
+    ),
+    this.followUpsCompleter,
+  });
+
+  String? nextTitle;
+  List<String> nextFollowUps;
+  MemoryUpdateResult nextMemoryResult;
+  Completer<List<String>>? followUpsCompleter;
+
+  int generateTitleCalls = 0;
+  int generateFollowUpsCalls = 0;
+  int maybeUpdateMemoryCalls = 0;
+
+  @override
+  Future<String?> generateTitle({
+    required EndpointConfig fallbackEndpoint,
+    required String fallbackModelId,
+    required String userPrompt,
+    required String assistantResponse,
+    CancellationToken? cancelToken,
+  }) async {
+    generateTitleCalls++;
+    return nextTitle;
+  }
+
+  @override
+  Future<List<String>> generateFollowUps({
+    required EndpointConfig fallbackEndpoint,
+    required String fallbackModelId,
+    required List<ChatMessage> recentMessages,
+    CancellationToken? cancelToken,
+  }) async {
+    generateFollowUpsCalls++;
+    if (followUpsCompleter != null) {
+      return followUpsCompleter!.future;
+    }
+    return nextFollowUps;
+  }
+
+  @override
+  Future<MemoryUpdateResult> maybeUpdateMemory({
+    required EndpointConfig fallbackEndpoint,
+    required String fallbackModelId,
+    required String userPrompt,
+    required String assistantResponse,
+    CancellationToken? cancelToken,
+  }) async {
+    maybeUpdateMemoryCalls++;
+    return nextMemoryResult;
   }
 }
 
@@ -452,6 +570,8 @@ Widget buildTestApp({
   required FakeSettingsRepository settingsRepo,
   required FakeLlmClient llmClient,
   required FakeChatOrchestrator orchestrator,
+  FakeMemoryRepository? memoryRepo,
+  FakePostGenerationService? postGenService,
   FakeMediaProcessor? mediaProcessor,
   FakeMediaPicker? mediaPicker,
 }) {
@@ -461,7 +581,11 @@ Widget buildTestApp({
       conversationRepositoryProvider.overrideWithValue(conversationRepo),
       messageRepositoryProvider.overrideWithValue(messageRepo),
       settingsRepositoryProvider.overrideWithValue(settingsRepo),
+      memoryRepositoryProvider
+          .overrideWithValue(memoryRepo ?? FakeMemoryRepository()),
       llmClientProvider.overrideWithValue(llmClient),
+      postGenerationServiceProvider
+          .overrideWithValue(postGenService ?? FakePostGenerationService()),
       toolRegistryProvider.overrideWithValue(FakeToolRegistry()),
       mediaProcessorProvider
           .overrideWithValue(mediaProcessor ?? FakeMediaProcessor()),
@@ -974,5 +1098,362 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Home Ollama'), findsNothing);
+  });
+
+  testWidgets(
+      'renders 3 follow-up suggestions after reply, sends tapped follow-up, updates title, and opens memory from pill',
+      (tester) async {
+    final ep1 = EndpointConfig(
+      id: 'ep-1',
+      name: 'Local Ollama',
+      baseUrl: 'http://192.168.1.10:11434/v1',
+      isDefault: true,
+      createdAt: t0,
+      updatedAt: t0,
+    );
+    final m1 = ModelEntry(
+      id: 'm-1',
+      endpointId: 'ep-1',
+      modelId: 'qwen3:14b',
+      displayName: 'qwen3:14b',
+      createdAt: t0,
+    );
+    final convRepo = FakeConversationRepository();
+    final msgRepo = FakeMessageRepository();
+    final memoryRepo = FakeMemoryRepository(
+      initialContent: '- Uses Linux daily',
+    );
+    final followUpsCompleter = Completer<List<String>>();
+    final postGen = FakePostGenerationService(
+      nextTitle: 'Flutter State Management Guide',
+      followUpsCompleter: followUpsCompleter,
+      nextMemoryResult: const MemoryUpdateResult(
+        updated: true,
+        memory: '- Uses Linux daily\n- Prefers Riverpod',
+        reason: 'User stated state management preference',
+      ),
+    );
+    final orchestrator = FakeChatOrchestrator();
+
+    await tester.pumpWidget(
+      buildTestApp(
+        endpointRepo: FakeEndpointRepository(
+          initialEndpoints: <EndpointConfig>[ep1],
+          initialModels: <ModelEntry>[m1],
+        ),
+        conversationRepo: convRepo,
+        messageRepo: msgRepo,
+        settingsRepo: FakeSettingsRepository(),
+        memoryRepo: memoryRepo,
+        llmClient: FakeLlmClient(),
+        postGenService: postGen,
+        orchestrator: orchestrator,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Send first prompt.
+    await tester.enterText(
+      find.byKey(const Key('chat_input_field')),
+      'How should I structure Riverpod providers in Flutter?',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('send_or_stop_button')));
+    await tester.pump();
+
+    final savedConvs = await convRepo.listConversations();
+    expect(savedConvs, hasLength(1));
+    final convId = savedConvs.first.id;
+
+    final userMsg = ChatMessage(
+      id: 'u-1',
+      conversationId: convId,
+      role: MessageRole.user,
+      content: 'How should I structure Riverpod providers in Flutter?',
+      createdAt: t0,
+    );
+    final assistantMsg = ChatMessage(
+      id: 'a-1',
+      conversationId: convId,
+      role: MessageRole.assistant,
+      content: 'Group providers by feature and keep repositories injectable.',
+      endpointId: 'ep-1',
+      modelId: 'qwen3:14b',
+      status: MessageStatus.complete,
+      createdAt: t0.add(const Duration(seconds: 2)),
+    );
+
+    orchestrator.activeController!.add(
+      LlmTurnUpdate(
+        isDone: true,
+        persistedMessages: <ChatMessage>[userMsg, assistantMsg],
+      ),
+    );
+    await orchestrator.activeController!.close();
+    await tester.pump();
+    await tester.pump();
+
+    // While follow-ups are generating, quiet loading caption appears.
+    expect(find.text('Suggesting follow-ups…'), findsOneWidget);
+    // Memory updated pill appears and title was updated on first turn.
+    expect(find.text('Memory updated'), findsOneWidget);
+    expect((await convRepo.getConversation(convId))!.title,
+        'Flutter State Management Guide');
+
+    // Complete follow-up generation with 3 questions.
+    followUpsCompleter.complete(const <String>[
+      'How do I test AsyncNotifier cleanly?',
+      'When should I use autoDispose?',
+      'How do I handle provider overrides in main.dart?',
+    ]);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Suggesting follow-ups…'), findsNothing);
+    expect(find.text('How do I test AsyncNotifier cleanly?'), findsOneWidget);
+    expect(find.text('When should I use autoDispose?'), findsOneWidget);
+    expect(
+      find.text('How do I handle provider overrides in main.dart?'),
+      findsOneWidget,
+    );
+
+    // Persisted on conversation in repository.
+    final updatedConv = await convRepo.getConversation(convId);
+    expect(updatedConv!.followUpSuggestions, hasLength(3));
+
+    // Tapping Memory updated pill opens MemoryEditorScreen.
+    await tester.tap(find.byKey(const Key('memory_updated_pill')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('memory_editor_field')), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // Tapping the second follow-up sends it immediately and clears chips.
+    postGen.followUpsCompleter = null;
+    postGen.nextFollowUps = const <String>[];
+    await tester.tap(find.byKey(const Key('follow_up_suggestion_1')));
+    await tester.pump();
+
+    expect(orchestrator.lastText, 'When should I use autoDispose?');
+    expect(find.byKey(const Key('follow_up_suggestions_list')), findsNothing);
+    expect(find.text('Memory updated'), findsNothing);
+
+    await orchestrator.activeController!.close();
+  });
+
+  testWidgets(
+      'settings allows selecting an aux model and resetting to Same as chat model',
+      (tester) async {
+    final ep1 = EndpointConfig(
+      id: 'ep-1',
+      name: 'Local Ollama',
+      baseUrl: 'http://192.168.1.10:11434/v1',
+      isDefault: true,
+      createdAt: t0,
+      updatedAt: t0,
+    );
+    final ep2 = EndpointConfig(
+      id: 'ep-2',
+      name: 'OpenAI',
+      baseUrl: 'https://api.openai.com/v1',
+      isDefault: false,
+      createdAt: t0.add(const Duration(seconds: 1)),
+      updatedAt: t0.add(const Duration(seconds: 1)),
+    );
+    final m1 = ModelEntry(
+      id: 'm-1',
+      endpointId: 'ep-1',
+      modelId: 'llama3.2:3b',
+      displayName: 'llama3.2:3b',
+      createdAt: t0,
+    );
+    final m2 = ModelEntry(
+      id: 'm-2',
+      endpointId: 'ep-2',
+      modelId: 'gpt-4.1-mini',
+      displayName: 'GPT-4.1 Mini',
+      createdAt: t0,
+    );
+    final settingsRepo = FakeSettingsRepository();
+
+    await tester.pumpWidget(
+      buildTestApp(
+        endpointRepo: FakeEndpointRepository(
+          initialEndpoints: <EndpointConfig>[ep1, ep2],
+          initialModels: <ModelEntry>[m1, m2],
+        ),
+        conversationRepo: FakeConversationRepository(),
+        messageRepo: FakeMessageRepository(),
+        settingsRepo: settingsRepo,
+        llmClient: FakeLlmClient(),
+        orchestrator: FakeChatOrchestrator(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Open Settings via Drawer.
+    await tester.tap(find.byKey(const Key('drawer_menu_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('drawer_settings_button')));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('aux_model_tile')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Same as chat model'), findsOneWidget);
+
+    // Pick GPT-4.1 Mini as aux model.
+    await tester.tap(find.byKey(const Key('aux_model_tile')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Same as chat model (default)'), findsOneWidget);
+    await tester.tap(
+      find.byKey(const Key('aux_model_option_ep-2_gpt-4.1-mini')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(settingsRepo.current.auxEndpointId, 'ep-2');
+    expect(settingsRepo.current.auxModelId, 'gpt-4.1-mini');
+    expect(find.text('gpt-4.1-mini · OpenAI'), findsOneWidget);
+
+    // Reset back to Same as chat model.
+    await tester.tap(find.byKey(const Key('aux_model_tile')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('aux_model_same_as_chat')));
+    await tester.pumpAndSettle();
+
+    expect(settingsRepo.current.auxEndpointId, isNull);
+    expect(settingsRepo.current.auxModelId, isNull);
+    expect(settingsRepo.current.hasAuxModel, isFalse);
+    expect(find.text('Same as chat model'), findsOneWidget);
+
+    // Toggle follow-up questions switch off.
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('follow_ups_switch')),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.byKey(const Key('follow_ups_switch')));
+    await tester.pumpAndSettle();
+    expect(settingsRepo.current.followUpsEnabled, isFalse);
+  });
+
+  testWidgets(
+      'memory settings support toggle, character cap update, editing/saving, and clearing memory',
+      (tester) async {
+    final settingsRepo = FakeSettingsRepository();
+    final memoryRepo = FakeMemoryRepository(
+      initialContent: '- Prefers dark mode',
+      filePath: '/home/user/.local/share/firth/memory.md',
+    );
+
+    await tester.pumpWidget(
+      buildTestApp(
+        endpointRepo: FakeEndpointRepository(),
+        conversationRepo: FakeConversationRepository(),
+        messageRepo: FakeMessageRepository(),
+        settingsRepo: settingsRepo,
+        memoryRepo: memoryRepo,
+        llmClient: FakeLlmClient(),
+        orchestrator: FakeChatOrchestrator(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Open Settings via Drawer.
+    await tester.tap(find.byKey(const Key('drawer_menu_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('drawer_settings_button')));
+    await tester.pumpAndSettle();
+
+    // Scroll to Memory section and verify toggle.
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('memory_enabled_switch')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.byKey(const Key('memory_enabled_switch')));
+    await tester.pumpAndSettle();
+
+    // Toggle memory off then back on.
+    await tester.tap(find.byKey(const Key('memory_enabled_switch')));
+    await tester.pumpAndSettle();
+    expect(settingsRepo.current.memoryEnabled, isFalse);
+
+    await tester.tap(find.byKey(const Key('memory_enabled_switch')));
+    await tester.pumpAndSettle();
+    expect(settingsRepo.current.memoryEnabled, isTrue);
+
+    // Scroll to cap & file tiles.
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('memory_file_tile')),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.byKey(const Key('memory_cap_tile')));
+    await tester.pumpAndSettle();
+
+    // Live character usage and default cap rendered.
+    expect(find.text('2,000 chars'), findsOneWidget);
+    expect(find.text('19 / 2,000 chars'), findsOneWidget);
+
+    // Update character cap via preset + custom input.
+    await tester.tap(find.byKey(const Key('memory_cap_tile')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('memory_cap_preset_4000')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('memory_cap_input')), '500');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('memory_cap_save_button')));
+    await tester.pumpAndSettle();
+
+    expect(settingsRepo.current.memoryMaxChars, 500);
+    expect(find.text('500 chars'), findsOneWidget);
+    expect(find.text('19 / 500 chars'), findsOneWidget);
+
+    // Open MemoryEditorScreen.
+    await tester.ensureVisible(find.byKey(const Key('memory_file_tile')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('memory_file_tile')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('19 / 500 chars'), findsOneWidget);
+    expect(
+      find.text('/home/user/.local/share/firth/memory.md'),
+      findsOneWidget,
+    );
+
+    // Edit memory and save.
+    const updatedText = '- Prefers dark mode\n- Primary language: Dart';
+    await tester.enterText(
+      find.byKey(const Key('memory_editor_field')),
+      updatedText,
+    );
+    await tester.pump();
+    expect(find.text('${updatedText.length} / 500 chars'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('memory_save_button')));
+    await tester.pumpAndSettle();
+    expect(memoryRepo.current, updatedText);
+
+    // Clear memory with confirmation dialog.
+    await tester.tap(find.byKey(const Key('memory_clear_button')));
+    await tester.pumpAndSettle();
+    expect(find.text('Clear memory?'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('confirm_clear_memory_button')));
+    await tester.pumpAndSettle();
+
+    expect(memoryRepo.current, isEmpty);
+    expect(find.text('0 / 500 chars'), findsOneWidget);
+
+    // Navigate back to Settings and confirm live counter reflects 0 chars.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('0 / 500 chars'), findsOneWidget);
   });
 }

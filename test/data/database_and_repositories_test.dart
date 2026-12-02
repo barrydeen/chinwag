@@ -12,12 +12,13 @@ void main() {
   });
 
   group('AppDatabase', () {
-    test('creates v1 schema, indexes, and enables foreign keys', () async {
+    test('creates v2 schema, indexes, and enables foreign keys', () async {
       final appDb = AppDatabase.inMemory(databaseFactory: databaseFactoryFfi);
       addTearDown(appDb.close);
 
       final db = await appDb.database;
       expect(appDb.isOpen, isTrue);
+      expect(await db.getVersion(), 2);
 
       final fkRows = await db.rawQuery('PRAGMA foreign_keys');
       expect(fkRows.single['foreign_keys'], 1);
@@ -38,6 +39,14 @@ void main() {
         ]),
       );
 
+      final convColumns = await db.rawQuery(
+        'PRAGMA table_info(${AppDatabase.tableConversations})',
+      );
+      expect(
+        convColumns.map((r) => r['name']! as String).toSet(),
+        contains('follow_ups_json'),
+      );
+
       final indexRows = await db.rawQuery(
         "SELECT name FROM sqlite_master WHERE type = 'index'",
       );
@@ -48,6 +57,165 @@ void main() {
           'idx_messages_conversation_created',
           'idx_attachments_message_id',
         ]),
+      );
+    });
+
+    test('migrates v1 database to v2 preserving rows and adding follow_ups_json',
+        () async {
+      final tempDir =
+          await Directory.systemTemp.createTemp('firth_v1_migrate_test_');
+      addTearDown(() async {
+        if (await tempDir.exists()) {
+          await tempDir.delete(recursive: true);
+        }
+      });
+
+      final dbPath = p.join(tempDir.path, 'legacy_v1.db');
+      final nowMs = DateTime.utc(2026, 1, 15, 8, 30).millisecondsSinceEpoch;
+
+      // Create an authentic v1 database without follow_ups_json.
+      final legacyDb = await databaseFactoryFfi.openDatabase(
+        dbPath,
+        options: OpenDatabaseOptions(
+          version: 1,
+          singleInstance: false,
+          onCreate: (db, version) async {
+            await db.execute('''
+              CREATE TABLE endpoints (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                base_url TEXT NOT NULL,
+                api_key TEXT,
+                is_default INTEGER NOT NULL DEFAULT 0,
+                supports_stream_options INTEGER,
+                supports_tools INTEGER,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+              )
+            ''');
+            await db.execute('''
+              CREATE TABLE models (
+                id TEXT PRIMARY KEY,
+                endpoint_id TEXT NOT NULL REFERENCES endpoints(id) ON DELETE CASCADE,
+                model_id TEXT NOT NULL,
+                display_name TEXT NOT NULL,
+                is_manual INTEGER NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL,
+                UNIQUE(endpoint_id, model_id)
+              )
+            ''');
+            await db.execute('''
+              CREATE TABLE conversations (
+                id TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                endpoint_id TEXT REFERENCES endpoints(id) ON DELETE SET NULL,
+                model_id TEXT,
+                system_prompt TEXT,
+                tools_enabled INTEGER NOT NULL DEFAULT 1,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+              )
+            ''');
+            await db.execute('''
+              CREATE TABLE messages (
+                id TEXT PRIMARY KEY,
+                conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+                role TEXT NOT NULL,
+                content TEXT NOT NULL DEFAULT '',
+                thinking_content TEXT,
+                thinking_duration_ms INTEGER,
+                tool_calls_json TEXT,
+                tool_call_id TEXT,
+                tool_name TEXT,
+                endpoint_id TEXT,
+                model_id TEXT,
+                completion_tokens INTEGER,
+                prompt_tokens INTEGER,
+                generation_duration_ms INTEGER,
+                tokens_per_second REAL,
+                tokens_estimated INTEGER NOT NULL DEFAULT 0,
+                status TEXT NOT NULL DEFAULT 'complete',
+                error_message TEXT,
+                created_at INTEGER NOT NULL
+              )
+            ''');
+            await db.execute('''
+              CREATE TABLE attachments (
+                id TEXT PRIMARY KEY,
+                message_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+                type TEXT NOT NULL,
+                file_name TEXT NOT NULL,
+                mime_type TEXT NOT NULL,
+                file_path TEXT NOT NULL,
+                file_size_bytes INTEGER NOT NULL,
+                thumbnail_path TEXT,
+                extracted_text TEXT,
+                page_count INTEGER,
+                duration_ms INTEGER,
+                frame_paths_json TEXT,
+                send_raw_video INTEGER NOT NULL DEFAULT 0,
+                width INTEGER,
+                height INTEGER,
+                created_at INTEGER NOT NULL
+              )
+            ''');
+            await db.execute('''
+              CREATE TABLE app_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+              )
+            ''');
+          },
+        ),
+      );
+
+      await legacyDb.insert('conversations', <String, Object?>{
+        'id': 'legacy-conv-1',
+        'title': 'Existing v1 Chat',
+        'endpoint_id': null,
+        'model_id': 'llama3',
+        'system_prompt': 'Be helpful.',
+        'tools_enabled': 1,
+        'created_at': nowMs,
+        'updated_at': nowMs,
+      });
+      await legacyDb.close();
+
+      // Reopen via AppDatabase (v2) to trigger onUpgrade.
+      final migratedAppDb = AppDatabase(
+        databaseFactory: databaseFactoryFfi,
+        databasePath: dbPath,
+        singleInstance: false,
+      );
+      addTearDown(migratedAppDb.close);
+
+      final upgraded = await migratedAppDb.database;
+      expect(await upgraded.getVersion(), 2);
+
+      final convCols = await upgraded.rawQuery(
+        'PRAGMA table_info(${AppDatabase.tableConversations})',
+      );
+      expect(
+        convCols.map((c) => c['name']! as String).toSet(),
+        contains('follow_ups_json'),
+      );
+
+      final convRepo = SqliteConversationRepository(migratedAppDb);
+      final existing = (await convRepo.getConversation('legacy-conv-1'))!;
+      expect(existing.title, 'Existing v1 Chat');
+      expect(existing.modelId, 'llama3');
+      expect(existing.systemPrompt, 'Be helpful.');
+      expect(existing.followUpSuggestions, isEmpty);
+
+      // Verify follow-ups can now be written to the migrated row.
+      await convRepo.updateFollowUps(
+        'legacy-conv-1',
+        const <String>['Tell me more?', 'Can you show an example?'],
+      );
+      final reloaded = (await convRepo.getConversation('legacy-conv-1'))!;
+      expect(
+        reloaded.followUpSuggestions,
+        const <String>['Tell me more?', 'Can you show an example?'],
       );
     });
 
@@ -606,6 +774,60 @@ void main() {
       );
     });
 
+    test('persists and updates conversation follow-up suggestions', () async {
+      final now = DateTime.utc(2026, 4, 2, 14, 0);
+      final conv = Conversation(
+        id: 'c-followups',
+        title: 'Follow-up Thread',
+        followUpSuggestions: const <String>[
+          'How does async work?',
+          'Can you compare streams vs futures?',
+        ],
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      await conversationRepo.saveConversation(conv);
+      final loaded = (await conversationRepo.getConversation('c-followups'))!;
+      expect(loaded, conv);
+      expect(
+        loaded.followUpSuggestions,
+        const <String>[
+          'How does async work?',
+          'Can you compare streams vs futures?',
+        ],
+      );
+
+      // updateFollowUps trims entries, drops blanks, and persists cleanly.
+      await conversationRepo.updateFollowUps(
+        'c-followups',
+        const <String>[
+          '  First question?  ',
+          '',
+          '   ',
+          'Second question?',
+          'Third question?',
+        ],
+      );
+      final afterUpdate =
+          (await conversationRepo.getConversation('c-followups'))!;
+      expect(
+        afterUpdate.followUpSuggestions,
+        const <String>[
+          'First question?',
+          'Second question?',
+          'Third question?',
+        ],
+      );
+      expect(afterUpdate.updatedAt, now);
+
+      // Clearing follow-ups persists an empty list.
+      await conversationRepo.updateFollowUps('c-followups', const <String>[]);
+      final afterClear =
+          (await conversationRepo.getConversation('c-followups'))!;
+      expect(afterClear.followUpSuggestions, isEmpty);
+    });
+
     test(
         'deleteConversation cleans up real local attachment files and ignores missing ones',
         () async {
@@ -917,6 +1139,12 @@ void main() {
     test('returns defaults on empty table and persists all settings fields',
         () async {
       expect(await repo.loadSettings(), AppSettings.defaults);
+      expect(AppSettings.defaults.auxEndpointId, isNull);
+      expect(AppSettings.defaults.auxModelId, isNull);
+      expect(AppSettings.defaults.memoryEnabled, isTrue);
+      expect(AppSettings.defaults.memoryMaxChars, 2000);
+      expect(AppSettings.defaults.followUpsEnabled, isTrue);
+      expect(AppSettings.defaults.hasAuxModel, isFalse);
 
       const custom = AppSettings(
         themeMode: AppThemeMode.light,
@@ -927,19 +1155,150 @@ void main() {
         videoMaxFrames: 8,
         videoSendRawDefault: true,
         defaultSystemPrompt: 'Be concise and direct.',
+        auxEndpointId: 'ep-aux',
+        auxModelId: 'qwen2.5:3b',
+        memoryEnabled: false,
+        memoryMaxChars: 4500,
+        followUpsEnabled: false,
       );
+      expect(custom.hasAuxModel, isTrue);
 
       await repo.saveSettings(custom);
       expect(await repo.loadSettings(), custom);
 
-      // Overwriting updates existing keys cleanly.
-      final updated = custom.copyWith(
+      // Overwriting updates existing keys and clears aux model via clearAuxModel.
+      final clearedAux = custom.copyWith(
         themeMode: AppThemeMode.dark,
         defaultToolsEnabled: true,
         searxngBaseUrl: '',
+        clearAuxModel: true,
+        memoryEnabled: true,
+        memoryMaxChars: 12000,
+        followUpsEnabled: true,
       );
-      await repo.saveSettings(updated);
-      expect(await repo.loadSettings(), updated);
+      expect(clearedAux.auxEndpointId, isNull);
+      expect(clearedAux.auxModelId, isNull);
+      expect(clearedAux.hasAuxModel, isFalse);
+
+      await repo.saveSettings(clearedAux);
+      expect(await repo.loadSettings(), clearedAux);
+
+      // Also supports explicit null clearing via sentinel in copyWith.
+      final viaSentinel = custom.copyWith(
+        auxEndpointId: null,
+        auxModelId: null,
+      );
+      expect(viaSentinel.auxEndpointId, isNull);
+      expect(viaSentinel.auxModelId, isNull);
+
+      // Clamps memoryMaxChars to [200, 50000] in copyWith and fromKeyValueMap.
+      expect(
+        custom.copyWith(memoryMaxChars: 50).memoryMaxChars,
+        AppSettings.minMemoryMaxChars,
+      );
+      expect(
+        custom.copyWith(memoryMaxChars: 999999).memoryMaxChars,
+        AppSettings.maxMemoryMaxChars,
+      );
+      expect(
+        AppSettings.fromKeyValueMap(const <String, String>{
+          'memory_max_chars': '10',
+        }).memoryMaxChars,
+        AppSettings.minMemoryMaxChars,
+      );
+      expect(
+        AppSettings.fromKeyValueMap(const <String, String>{
+          'memory_max_chars': '100000',
+        }).memoryMaxChars,
+        AppSettings.maxMemoryMaxChars,
+      );
+    });
+  });
+
+  group('FileMemoryRepository', () {
+    late Directory tempDir;
+    late FileMemoryRepository repo;
+
+    setUp(() async {
+      tempDir = await Directory.systemTemp.createTemp('firth_memory_test_');
+      repo = FileMemoryRepository(
+        baseDirectoryProvider: () async => tempDir,
+      );
+    });
+
+    tearDown(() async {
+      if (await tempDir.exists()) {
+        await tempDir.delete(recursive: true);
+      }
+    });
+
+    test('returns expected path and empty string when file is absent',
+        () async {
+      final path = await repo.getMemoryFilePath();
+      expect(path, p.join(tempDir.path, 'memory.md'));
+      expect(await repo.readMemory(), '');
+
+      // clearMemory is a no-op when the file does not exist.
+      await repo.clearMemory();
+      expect(await File(path).exists(), isFalse);
+    });
+
+    test('writes, trims, reads, and clears UTF-8 memory content atomically',
+        () async {
+      final saved = await repo.writeMemory(
+        '  \n- Prefers Dart & Rust\r\n- Uses Linux desktop  \n  ',
+      );
+      expect(saved, '- Prefers Dart & Rust\n- Uses Linux desktop');
+      expect(await repo.readMemory(), saved);
+
+      final path = await repo.getMemoryFilePath();
+      expect(await File(path).exists(), isTrue);
+
+      // No leftover temporary files in the directory.
+      final entries = await tempDir.list().toList();
+      expect(entries.length, 1);
+      expect(p.basename(entries.single.path), 'memory.md');
+
+      await repo.clearMemory();
+      expect(await File(path).exists(), isFalse);
+      expect(await repo.readMemory(), '');
+    });
+
+    test('enforces maxChars cleanly with line-boundary preference and rune safety',
+        () async {
+      // Prefers a clean line boundary when available in the latter half.
+      const multiLine =
+          '- Prefers concise responses\n- Builds local-first Flutter apps\n- Extra overflow line here';
+      final lineCapped = await repo.writeMemory(multiLine, maxChars: 65);
+      expect(
+        lineCapped,
+        '- Prefers concise responses\n- Builds local-first Flutter apps',
+      );
+      expect(lineCapped.length, lessThanOrEqualTo(65));
+      expect(await repo.readMemory(), lineCapped);
+
+      // Never splits a UTF-16 surrogate pair (e.g. emoji 🚀 is 2 UTF-16 units).
+      const withEmoji = 'abc🚀def';
+      final cutBeforeEmoji = await repo.writeMemory(withEmoji, maxChars: 4);
+      expect(cutBeforeEmoji, 'abc');
+      expect(cutBeforeEmoji.length, lessThanOrEqualTo(4));
+      expect(await repo.readMemory(), 'abc');
+
+      final cutIncludingEmoji = await repo.writeMemory(withEmoji, maxChars: 5);
+      expect(cutIncludingEmoji, 'abc🚀');
+      expect(cutIncludingEmoji.length, lessThanOrEqualTo(5));
+      expect(await repo.readMemory(), 'abc🚀');
+
+      // Writing whitespace-only or capping to 0 clears/deletes the memory file.
+      final emptySaved = await repo.writeMemory('   \n\t  ', maxChars: 200);
+      expect(emptySaved, '');
+      expect(await File(await repo.getMemoryFilePath()).exists(), isFalse);
+
+      await repo.writeMemory('🚀', maxChars: 10);
+      expect(await repo.readMemory(), '🚀');
+      final emojiTooLong = await repo.writeMemory('🚀', maxChars: 1);
+      expect(emojiTooLong, '');
+      expect(await File(await repo.getMemoryFilePath()).exists(), isFalse);
     });
   });
 }

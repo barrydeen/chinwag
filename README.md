@@ -16,6 +16,9 @@ Built with 100% open-source, MIT-compatible dependencies and zero cloud accounts
   - **Images:** On-device EXIF orientation baking, resizing, and JPEG encoding (sent as `image_url` data URIs).
   - **PDFs:** On-device text and page-count extraction via Android PDFBox.
   - **Videos:** On-device thumbnail and evenly-spaced JPEG keyframe extraction (universal across vision models) plus an optional native raw `video_url` toggle (guarded at 25 MB).
+- **Follow-up suggestions:** Generates up to 3 contextual follow-up questions beneath the latest assistant reply (persisted locally per conversation and one-tap to send, toggleable in Settings).
+- **Selective local memory (`memory.md`):** Conservatively remembers only durable user facts and preferences in an on-device plain-text `memory.md` file with a configurable character cap, built-in editor and clear controls, and automatic `<user_memory>` context injection across chats.
+- **Auxiliary (Aux) model:** Optionally configure a dedicated fast endpoint/model in Settings for background tasks (smart chat titles, follow-up suggestions, and memory updates), seamlessly falling back to the active chat model when unset.
 
 ## Endpoint Setup Examples
 

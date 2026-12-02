@@ -5,3 +5,4 @@ export 'endpoint.dart';
 export 'llm_events.dart';
 export 'message.dart';
 export 'model_entry.dart';
+export 'post_generation.dart';

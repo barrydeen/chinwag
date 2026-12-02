@@ -10,6 +10,7 @@ import 'package:firth/data/data.dart';
 import 'package:firth/features/llm/llm.dart';
 import 'package:firth/features/media/media.dart';
 import 'package:firth/features/tools/tools.dart';
+import 'package:firth/main.dart' show createAppOverrides;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,6 +34,31 @@ http.StreamedResponse _sseResponse(List<String> frames, {int statusCode = 200}) 
     Stream<List<int>>.fromIterable(frames.map(_utf8)),
     statusCode,
     headers: const <String, String>{'content-type': 'text/event-stream'},
+  );
+}
+
+http.StreamedResponse _jsonCompletionResponse(
+  String content, {
+  int statusCode = 200,
+}) {
+  return http.StreamedResponse(
+    Stream<List<int>>.value(
+      _utf8(
+        jsonEncode(<String, Object?>{
+          'choices': <Object?>[
+            <String, Object?>{
+              'message': <String, Object?>{
+                'role': 'assistant',
+                'content': content,
+              },
+              'finish_reason': 'stop',
+            },
+          ],
+        }),
+      ),
+    ),
+    statusCode,
+    headers: const <String, String>{'content-type': 'application/json'},
   );
 }
 
@@ -120,7 +146,9 @@ class _RealPipelineHarness {
     required this.conversationRepo,
     required this.messageRepo,
     required this.settingsRepo,
+    required this.memoryRepo,
     required this.llmClient,
+    required this.postGenerationService,
     required this.toolRegistry,
     required this.mediaProcessor,
     required this.orchestrator,
@@ -135,7 +163,9 @@ class _RealPipelineHarness {
   final SqliteConversationRepository conversationRepo;
   final SqliteMessageRepository messageRepo;
   final SqliteSettingsRepository settingsRepo;
+  final FileMemoryRepository memoryRepo;
   final OpenAiLlmClient llmClient;
+  final PostGenerationServiceImpl postGenerationService;
   final DefaultToolRegistry toolRegistry;
   final MediaProcessorImpl mediaProcessor;
   final ChatOrchestratorImpl orchestrator;
@@ -146,7 +176,9 @@ class _RealPipelineHarness {
         conversationRepositoryProvider.overrideWithValue(conversationRepo),
         messageRepositoryProvider.overrideWithValue(messageRepo),
         settingsRepositoryProvider.overrideWithValue(settingsRepo),
+        memoryRepositoryProvider.overrideWithValue(memoryRepo),
         llmClientProvider.overrideWithValue(llmClient),
+        postGenerationServiceProvider.overrideWithValue(postGenerationService),
         toolRegistryProvider.overrideWithValue(toolRegistry),
         mediaProcessorProvider.overrideWithValue(mediaProcessor),
         chatOrchestratorProvider.overrideWithValue(orchestrator),
@@ -184,10 +216,20 @@ Future<_RealPipelineHarness> _createRealHarness({
   );
   final messageRepo = SqliteMessageRepository(db);
   final settingsRepo = SqliteSettingsRepository(db);
+  final memoryRepo = FileMemoryRepository(
+    baseDirectoryProvider: () async => tempDir,
+  );
 
   final llmClient = OpenAiLlmClient(
     httpClient: llmHttpClient,
     endpointRepository: endpointRepo,
+  );
+
+  final postGenerationService = PostGenerationServiceImpl(
+    llmClient: llmClient,
+    endpointRepository: endpointRepo,
+    settingsRepository: settingsRepo,
+    memoryRepository: memoryRepo,
   );
 
   final toolRegistry = DefaultToolRegistry(
@@ -214,6 +256,7 @@ Future<_RealPipelineHarness> _createRealHarness({
     endpointRepository: endpointRepo,
     settingsRepository: settingsRepo,
     toolRegistry: toolRegistry,
+    memoryRepository: memoryRepo,
     monotonicNowMs: clock,
   );
 
@@ -227,7 +270,9 @@ Future<_RealPipelineHarness> _createRealHarness({
     conversationRepo: conversationRepo,
     messageRepo: messageRepo,
     settingsRepo: settingsRepo,
+    memoryRepo: memoryRepo,
     llmClient: llmClient,
+    postGenerationService: postGenerationService,
     toolRegistry: toolRegistry,
     mediaProcessor: mediaProcessor,
     orchestrator: orchestrator,
@@ -255,6 +300,21 @@ Future<void> _settleWithRealIo(
     }
   }
   await tester.pumpAndSettle();
+}
+
+/// Polls real async I/O and pumps widget frames until [predicate] returns true.
+Future<void> _waitUntil(
+  WidgetTester tester,
+  FutureOr<bool> Function() predicate, {
+  int maxRounds = 120,
+  Duration realWait = const Duration(milliseconds: 25),
+}) async {
+  for (var i = 0; i < maxRounds; i++) {
+    await tester.runAsync(() => Future<void>.delayed(realWait));
+    await tester.pump(const Duration(milliseconds: 20));
+    final met = (await tester.runAsync(() async => await predicate())) ?? false;
+    if (met) return;
+  }
 }
 
 void main() {
@@ -304,6 +364,9 @@ void main() {
       }
 
       final payload = jsonDecode(bodyText) as Map<String, dynamic>;
+      if (payload['stream'] == false) {
+        return _jsonCompletionResponse('');
+      }
       recordedRequests.add((
         uri: request.url,
         auth: request.headers['Authorization'],
@@ -513,7 +576,11 @@ void main() {
     final t0 = DateTime.utc(2026, 4, 1, 10, 0);
 
     final llmMock = MockClient.streaming((request, bodyStream) async {
-      await bodyStream.bytesToString();
+      final bodyText = await bodyStream.bytesToString();
+      final payload = jsonDecode(bodyText) as Map<String, dynamic>;
+      if (payload['stream'] == false) {
+        return _jsonCompletionResponse('');
+      }
       return _sseResponse(<String>[
         // Structured reasoning_content first.
         _sseChunk(<String, Object?>{
@@ -699,6 +766,9 @@ void main() {
     final llmMock = MockClient.streaming((request, bodyStream) async {
       final bodyText = await bodyStream.bytesToString();
       final payload = jsonDecode(bodyText) as Map<String, dynamic>;
+      if (payload['stream'] == false) {
+        return _jsonCompletionResponse('');
+      }
       llmPayloads.add(payload);
 
       if (llmPayloads.length == 1) {
@@ -893,7 +963,11 @@ void main() {
 
     final llmMock = MockClient.streaming((request, bodyStream) async {
       final bodyText = await bodyStream.bytesToString();
-      capturedPayloads.add(jsonDecode(bodyText) as Map<String, dynamic>);
+      final payload = jsonDecode(bodyText) as Map<String, dynamic>;
+      if (payload['stream'] == false) {
+        return _jsonCompletionResponse('');
+      }
+      capturedPayloads.add(payload);
 
       return _sseResponse(<String>[
         _sseChunk(<String, Object?>{
@@ -1149,6 +1223,679 @@ void main() {
         isFalse,
         reason: 'Expected deleted conversation attachment file to be removed: $path',
       );
+    }
+  });
+
+  testWidgets(
+      'E2E 5: Aux model receives title/follow-ups/memory, 3 follow-ups persist in SQLite, tap clears stale follow-ups and sends next turn',
+      (tester) async {
+    final t0 = DateTime.utc(2026, 4, 2, 10, 0);
+    final primaryRequests =
+        <({Uri uri, String? auth, Map<String, dynamic> body})>[];
+    final auxTitleRequests =
+        <({Uri uri, String? auth, Map<String, dynamic> body})>[];
+    final auxFollowUpRequests =
+        <({Uri uri, String? auth, Map<String, dynamic> body})>[];
+    final auxMemoryRequests =
+        <({Uri uri, String? auth, Map<String, dynamic> body})>[];
+    final unexpectedNonStreamingToPrimary =
+        <({Uri uri, Map<String, dynamic> body})>[];
+
+    final turn2Gate = Completer<void>();
+    var streamTurnCount = 0;
+    var followUpCallCount = 0;
+
+    final llmMock = MockClient.streaming((request, bodyStream) async {
+      final bodyText = await bodyStream.bytesToString();
+      final payload = jsonDecode(bodyText) as Map<String, dynamic>;
+      final isStreaming = payload['stream'] == true;
+
+      if (!isStreaming) {
+        if (request.url.host != 'aux.fast.test') {
+          unexpectedNonStreamingToPrimary.add((uri: request.url, body: payload));
+        }
+
+        final msgs = (payload['messages'] as List<dynamic>)
+            .cast<Map<String, dynamic>>();
+        final systemPrompt = msgs.isNotEmpty
+            ? (msgs.first['content'] as String? ?? '')
+            : '';
+
+        if (systemPrompt.contains('3 to 6 word title')) {
+          auxTitleRequests.add((
+            uri: request.url,
+            auth: request.headers['Authorization'],
+            body: payload,
+          ));
+          return _jsonCompletionResponse(
+            '<think>Picking a concise title</think>Dart Async Architecture',
+          );
+        }
+
+        if (systemPrompt.contains('{"questions"')) {
+          auxFollowUpRequests.add((
+            uri: request.url,
+            auth: request.headers['Authorization'],
+            body: payload,
+          ));
+          followUpCallCount++;
+          if (followUpCallCount == 1) {
+            return _jsonCompletionResponse(
+              jsonEncode(<String, Object?>{
+                'questions': <String>[
+                  'How do Dart isolates communicate?',
+                  'When should I use StreamController?',
+                  'How does async* backpressure work?',
+                ],
+              }),
+            );
+          }
+          return _jsonCompletionResponse(
+            jsonEncode(<String, Object?>{
+              'questions': <String>[
+                'What is Isolate.run overhead?',
+                'Can isolates share TransferableTypedData?',
+                'How should I propagate isolate errors?',
+              ],
+            }),
+          );
+        }
+
+        if (systemPrompt.contains('STRICT SELECTIVITY RULES')) {
+          auxMemoryRequests.add((
+            uri: request.url,
+            auth: request.headers['Authorization'],
+            body: payload,
+          ));
+          return _jsonCompletionResponse(
+            jsonEncode(<String, Object?>{
+              'should_update': false,
+              'reason': 'Routine Dart programming question',
+            }),
+          );
+        }
+
+        return _jsonCompletionResponse('');
+      }
+
+      primaryRequests.add((
+        uri: request.url,
+        auth: request.headers['Authorization'],
+        body: payload,
+      ));
+      streamTurnCount++;
+
+      if (streamTurnCount == 2) {
+        await turn2Gate.future;
+      }
+
+      final reply = streamTurnCount == 1
+          ? 'Dart uses a single-threaded event loop with isolated workers.'
+          : 'Isolates exchange messages over SendPort and ReceivePort.';
+
+      return _sseResponse(<String>[
+        _sseChunk(<String, Object?>{
+          'choices': <Object?>[
+            <String, Object?>{
+              'delta': <String, Object?>{'content': reply},
+            },
+          ],
+        }),
+        _sseChunk(<String, Object?>{
+          'choices': <Object?>[
+            <String, Object?>{
+              'delta': <String, Object?>{},
+              'finish_reason': 'stop',
+            },
+          ],
+          'usage': <String, Object?>{
+            'prompt_tokens': 16,
+            'completion_tokens': 14,
+          },
+        }),
+        'data: [DONE]\n\n',
+      ]);
+    });
+
+    final harness = (await tester.runAsync(
+      () => _createRealHarness(llmHttpClient: llmMock),
+    ))!;
+    addTearDown(() async {
+      if (!turn2Gate.isCompleted) {
+        turn2Gate.complete();
+      }
+      await tester.runAsync(harness.dispose);
+    });
+
+    await tester.runAsync(() async {
+      await harness.endpointRepo.saveEndpoint(
+        EndpointConfig(
+          id: 'ep-primary',
+          name: 'Primary Cloud',
+          baseUrl: 'https://primary.chat.test/v1',
+          apiKey: 'sk-primary',
+          isDefault: true,
+          createdAt: t0,
+          updatedAt: t0,
+        ),
+      );
+      await harness.endpointRepo.addModel(
+        ModelEntry(
+          id: 'm-primary',
+          endpointId: 'ep-primary',
+          modelId: 'primary-chat-70b',
+          displayName: 'Primary Chat 70B',
+          createdAt: t0,
+        ),
+      );
+
+      await harness.endpointRepo.saveEndpoint(
+        EndpointConfig(
+          id: 'ep-aux',
+          name: 'Fast Aux Host',
+          baseUrl: 'https://aux.fast.test/v1',
+          apiKey: 'sk-aux',
+          isDefault: false,
+          createdAt: t0,
+          updatedAt: t0,
+        ),
+      );
+      await harness.endpointRepo.addModel(
+        ModelEntry(
+          id: 'm-aux',
+          endpointId: 'ep-aux',
+          modelId: 'aux-mini-3b',
+          displayName: 'Aux Mini 3B',
+          createdAt: t0,
+        ),
+      );
+
+      await harness.settingsRepo.saveSettings(
+        AppSettings.defaults.copyWith(
+          auxEndpointId: 'ep-aux',
+          auxModelId: 'aux-mini-3b',
+          followUpsEnabled: true,
+          memoryEnabled: true,
+        ),
+      );
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: harness.buildOverrides(),
+        child: const FirthApp(),
+      ),
+    );
+    await _settleWithRealIo(tester);
+
+    // Send Turn 1 via UI.
+    await tester.enterText(
+      find.byKey(const Key('chat_input_field')),
+      'Explain Dart concurrency briefly',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('send_or_stop_button')));
+
+    // Wait for streaming answer + all 3 aux tasks (title, follow-ups, memory).
+    await _waitUntil(
+      tester,
+      () async {
+        if (auxTitleRequests.isEmpty ||
+            auxFollowUpRequests.isEmpty ||
+            auxMemoryRequests.isEmpty) {
+          return false;
+        }
+        final convs = await harness.conversationRepo.listConversations();
+        if (convs.isEmpty) return false;
+        return convs.first.title == 'Dart Async Architecture' &&
+            convs.first.followUpSuggestions.length == 3;
+      },
+    );
+    await _settleWithRealIo(tester);
+
+    // Verify primary chat model handled streaming; Aux model handled title, follow-ups, memory.
+    expect(primaryRequests.length, 1);
+    expect(primaryRequests.first.uri.host, 'primary.chat.test');
+    expect(primaryRequests.first.auth, 'Bearer sk-primary');
+    expect(primaryRequests.first.body['model'], 'primary-chat-70b');
+
+    expect(unexpectedNonStreamingToPrimary, isEmpty);
+    expect(auxTitleRequests.length, 1);
+    expect(auxTitleRequests.first.uri.host, 'aux.fast.test');
+    expect(auxTitleRequests.first.auth, 'Bearer sk-aux');
+    expect(auxTitleRequests.first.body['model'], 'aux-mini-3b');
+
+    expect(auxFollowUpRequests.length, 1);
+    expect(auxFollowUpRequests.first.uri.host, 'aux.fast.test');
+    expect(auxFollowUpRequests.first.auth, 'Bearer sk-aux');
+    expect(auxFollowUpRequests.first.body['model'], 'aux-mini-3b');
+
+    expect(auxMemoryRequests.length, 1);
+    expect(auxMemoryRequests.first.uri.host, 'aux.fast.test');
+    expect(auxMemoryRequests.first.auth, 'Bearer sk-aux');
+    expect(auxMemoryRequests.first.body['model'], 'aux-mini-3b');
+
+    // Verify all 3 follow-up questions are rendered in the UI.
+    expect(find.byKey(const Key('follow_up_suggestions_list')), findsOneWidget);
+    expect(find.byKey(const Key('follow_up_suggestion_0')), findsOneWidget);
+    expect(find.byKey(const Key('follow_up_suggestion_1')), findsOneWidget);
+    expect(find.byKey(const Key('follow_up_suggestion_2')), findsOneWidget);
+    expect(find.text('How do Dart isolates communicate?'), findsOneWidget);
+    expect(find.text('When should I use StreamController?'), findsOneWidget);
+    expect(find.text('How does async* backpressure work?'), findsOneWidget);
+
+    // Verify SQLite persisted both the smart title AND conversations.follow_ups_json.
+    final conversations =
+        (await tester.runAsync(harness.conversationRepo.listConversations))!;
+    expect(conversations.length, 1);
+    final conversationId = conversations.first.id;
+    expect(conversations.first.title, 'Dart Async Architecture');
+    expect(
+      conversations.first.followUpSuggestions,
+      const <String>[
+        'How do Dart isolates communicate?',
+        'When should I use StreamController?',
+        'How does async* backpressure work?',
+      ],
+    );
+
+    final rawRows = (await tester.runAsync(() async {
+      final rawDb = await harness.db.database;
+      return rawDb.query(
+        'conversations',
+        columns: <String>['follow_ups_json'],
+        where: 'id = ?',
+        whereArgs: <Object>[conversationId],
+      );
+    }))!;
+    expect(rawRows.length, 1);
+    expect(
+      jsonDecode(rawRows.first['follow_ups_json']! as String),
+      const <String>[
+        'How do Dart isolates communicate?',
+        'When should I use StreamController?',
+        'How does async* backpressure work?',
+      ],
+    );
+
+    // Routine question must not create memory.md or show memory pill.
+    final memoryPath =
+        (await tester.runAsync(harness.memoryRepo.getMemoryFilePath))!;
+    expect((await tester.runAsync(() => File(memoryPath).exists()))!, isFalse);
+    expect(find.byKey(const Key('memory_updated_pill')), findsNothing);
+
+    // Tap the first follow-up question: stale follow-ups clear immediately and
+    // the question is sent as the next user message.
+    await tester.tap(find.byKey(const Key('follow_up_suggestion_0')));
+    await _waitUntil(
+      tester,
+      () async {
+        final conv =
+            await harness.conversationRepo.getConversation(conversationId);
+        return primaryRequests.length == 2 &&
+            conv != null &&
+            conv.followUpSuggestions.isEmpty;
+      },
+    );
+
+    // While Turn 2 is in flight, stale follow-ups are cleared in UI and SQLite.
+    expect(find.byKey(const Key('follow_up_suggestions_list')), findsNothing);
+    expect(find.text('When should I use StreamController?'), findsNothing);
+    final midRows = (await tester.runAsync(() async {
+      final rawDb = await harness.db.database;
+      return rawDb.query(
+        'conversations',
+        columns: <String>['follow_ups_json'],
+        where: 'id = ?',
+        whereArgs: <Object>[conversationId],
+      );
+    }))!;
+    expect(midRows.first['follow_ups_json'], isNull);
+
+    // Verify Turn 2 sent the tapped follow-up text to the primary chat model.
+    expect(primaryRequests[1].uri.host, 'primary.chat.test');
+    expect(primaryRequests[1].body['model'], 'primary-chat-70b');
+    final turn2WireMsgs = (primaryRequests[1].body['messages'] as List<dynamic>)
+        .cast<Map<String, dynamic>>();
+    expect(turn2WireMsgs.last['role'], 'user');
+    expect(turn2WireMsgs.last['content'], 'How do Dart isolates communicate?');
+
+    // Release Turn 2 stream and wait for the new follow-ups from Aux model.
+    turn2Gate.complete();
+    await _waitUntil(
+      tester,
+      () async {
+        final conv =
+            await harness.conversationRepo.getConversation(conversationId);
+        return auxFollowUpRequests.length == 2 &&
+            auxMemoryRequests.length == 2 &&
+            conv != null &&
+            conv.followUpSuggestions.length == 3 &&
+            conv.followUpSuggestions.first == 'What is Isolate.run overhead?';
+      },
+    );
+    await _settleWithRealIo(tester);
+
+    expect(
+      find.text('Isolates exchange messages over SendPort and ReceivePort.'),
+      findsOneWidget,
+    );
+    expect(find.text('What is Isolate.run overhead?'), findsOneWidget);
+    expect(find.text('Can isolates share TransferableTypedData?'), findsOneWidget);
+    expect(find.text('How should I propagate isolate errors?'), findsOneWidget);
+    expect(find.text('When should I use StreamController?'), findsNothing);
+
+    // Title generation only runs on the first turn.
+    expect(auxTitleRequests.length, 1);
+    expect(unexpectedNonStreamingToPrimary, isEmpty);
+  });
+
+  testWidgets(
+      'E2E 6: selective character-capped memory.md, Memory updated pill, and <user_memory> injection on next turn',
+      (tester) async {
+    final t0 = DateTime.utc(2026, 4, 2, 11, 0);
+    const memoryCap = 220;
+
+    final primaryPayloads = <Map<String, dynamic>>[];
+    final auxMemoryRequests =
+        <({Uri uri, String? auth, Map<String, dynamic> body})>[];
+    var streamTurn = 0;
+
+    // Deliberately exceeds `memoryCap` (220 chars) so FileMemoryRepository must
+    // enforce the character cap cleanly on a line boundary.
+    const oversizedCandidateMemory =
+        '- Name: Barry\n'
+        '- Builds local-first Flutter apps on Linux\n'
+        '- Prefers minimal monochrome UI with crisp typography\n'
+        '- Uses custom OpenAI-compatible LAN servers for daily work\n'
+        '- Extra verbose bullet that pushes this memory payload well past the two hundred twenty character budget limit.';
+    expect(oversizedCandidateMemory.length, greaterThan(memoryCap));
+
+    final llmMock = MockClient.streaming((request, bodyStream) async {
+      final bodyText = await bodyStream.bytesToString();
+      final payload = jsonDecode(bodyText) as Map<String, dynamic>;
+
+      if (payload['stream'] == false) {
+        final msgs = (payload['messages'] as List<dynamic>)
+            .cast<Map<String, dynamic>>();
+        final systemPrompt = msgs.isNotEmpty
+            ? (msgs.first['content'] as String? ?? '')
+            : '';
+        final userContent = msgs.length > 1
+            ? (msgs[1]['content'] as String? ?? '')
+            : '';
+
+        if (systemPrompt.contains('STRICT SELECTIVITY RULES')) {
+          auxMemoryRequests.add((
+            uri: request.url,
+            auth: request.headers['Authorization'],
+            body: payload,
+          ));
+
+          if (userContent.contains('my name is Barry')) {
+            return _jsonCompletionResponse(
+              jsonEncode(<String, Object?>{
+                'should_update': true,
+                'memory': oversizedCandidateMemory,
+                'reason': 'Durable user identity and UI preferences',
+              }),
+            );
+          }
+          return _jsonCompletionResponse(
+            jsonEncode(<String, Object?>{
+              'should_update': false,
+              'reason': 'No new durable facts',
+            }),
+          );
+        }
+
+        if (systemPrompt.contains('{"questions"')) {
+          return _jsonCompletionResponse(
+            jsonEncode(<String, Object?>{'questions': const <String>[]}),
+          );
+        }
+
+        if (systemPrompt.contains('3 to 6 word title')) {
+          return _jsonCompletionResponse('Memory Integration Check');
+        }
+
+        return _jsonCompletionResponse('');
+      }
+
+      primaryPayloads.add(payload);
+      streamTurn++;
+      final reply = switch (streamTurn) {
+        1 => 'Water boils at 100°C at standard atmospheric pressure.',
+        2 => 'Got it — minimal monochrome Flutter on Linux.',
+        _ => 'Keep settings grouped into quiet sections with hairline dividers.',
+      };
+
+      return _sseResponse(<String>[
+        _sseChunk(<String, Object?>{
+          'choices': <Object?>[
+            <String, Object?>{
+              'delta': <String, Object?>{'content': reply},
+            },
+          ],
+        }),
+        _sseChunk(<String, Object?>{
+          'choices': <Object?>[
+            <String, Object?>{
+              'delta': <String, Object?>{},
+              'finish_reason': 'stop',
+            },
+          ],
+          'usage': <String, Object?>{
+            'prompt_tokens': 18,
+            'completion_tokens': 12,
+          },
+        }),
+        'data: [DONE]\n\n',
+      ]);
+    });
+
+    final harness = (await tester.runAsync(
+      () => _createRealHarness(llmHttpClient: llmMock),
+    ))!;
+    addTearDown(() async {
+      await tester.runAsync(harness.dispose);
+    });
+
+    await tester.runAsync(() async {
+      await harness.endpointRepo.saveEndpoint(
+        EndpointConfig(
+          id: 'ep-primary',
+          name: 'Primary Endpoint',
+          baseUrl: 'https://primary.chat.test/v1',
+          apiKey: 'sk-primary',
+          isDefault: true,
+          createdAt: t0,
+          updatedAt: t0,
+        ),
+      );
+      await harness.endpointRepo.addModel(
+        ModelEntry(
+          id: 'm-primary',
+          endpointId: 'ep-primary',
+          modelId: 'primary-chat-70b',
+          displayName: 'Primary Chat 70B',
+          createdAt: t0,
+        ),
+      );
+      await harness.endpointRepo.saveEndpoint(
+        EndpointConfig(
+          id: 'ep-aux',
+          name: 'Aux Endpoint',
+          baseUrl: 'https://aux.fast.test/v1',
+          apiKey: 'sk-aux',
+          isDefault: false,
+          createdAt: t0,
+          updatedAt: t0,
+        ),
+      );
+      await harness.endpointRepo.addModel(
+        ModelEntry(
+          id: 'm-aux',
+          endpointId: 'ep-aux',
+          modelId: 'aux-mini-3b',
+          displayName: 'Aux Mini 3B',
+          createdAt: t0,
+        ),
+      );
+
+      await harness.settingsRepo.saveSettings(
+        AppSettings.defaults.copyWith(
+          defaultSystemPrompt: 'Be concise and direct.',
+          auxEndpointId: 'ep-aux',
+          auxModelId: 'aux-mini-3b',
+          memoryEnabled: true,
+          memoryMaxChars: memoryCap,
+          followUpsEnabled: true,
+        ),
+      );
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: harness.buildOverrides(),
+        child: const FirthApp(),
+      ),
+    );
+    await _settleWithRealIo(tester);
+
+    final memoryPath =
+        (await tester.runAsync(harness.memoryRepo.getMemoryFilePath))!;
+
+    // Turn 1: Routine trivia -> should_update: false -> memory.md NOT created.
+    await tester.enterText(
+      find.byKey(const Key('chat_input_field')),
+      'What is the boiling point of water?',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('send_or_stop_button')));
+    await _waitUntil(tester, () => auxMemoryRequests.length == 1);
+    await _settleWithRealIo(tester);
+
+    expect((await tester.runAsync(() => File(memoryPath).exists()))!, isFalse);
+    expect((await tester.runAsync(harness.memoryRepo.readMemory))!, isEmpty);
+    expect(find.byKey(const Key('memory_updated_pill')), findsNothing);
+    expect(find.text('Memory updated'), findsNothing);
+
+    final turn1System = (primaryPayloads[0]['messages'] as List<dynamic>)
+        .cast<Map<String, dynamic>>()
+        .firstWhere((m) => m['role'] == 'system')['content'] as String;
+    expect(turn1System, 'Be concise and direct.');
+    expect(turn1System, isNot(contains('<user_memory>')));
+
+    // Turn 2: Meaningful preference -> should_update: true -> capped memory.md + pill.
+    await tester.enterText(
+      find.byKey(const Key('chat_input_field')),
+      'Remember that my name is Barry, I build Flutter apps on Linux, and I prefer minimal monochrome UIs.',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('send_or_stop_button')));
+    await _waitUntil(
+      tester,
+      () =>
+          auxMemoryRequests.length == 2 &&
+          find.byKey(const Key('memory_updated_pill')).evaluate().isNotEmpty,
+    );
+    await _settleWithRealIo(tester);
+
+    // Memory update ran on the Aux model.
+    expect(auxMemoryRequests[1].uri.host, 'aux.fast.test');
+    expect(auxMemoryRequests[1].auth, 'Bearer sk-aux');
+    expect(auxMemoryRequests[1].body['model'], 'aux-mini-3b');
+
+    // memory.md exists on disk and strictly respects memoryMaxChars.
+    expect((await tester.runAsync(() => File(memoryPath).exists()))!, isTrue);
+    final savedMemory =
+        (await tester.runAsync(() => File(memoryPath).readAsString()))!;
+    expect(savedMemory, isNotEmpty);
+    expect(savedMemory.length, lessThanOrEqualTo(memoryCap));
+    expect(savedMemory, contains('- Name: Barry'));
+    expect(savedMemory, contains('- Builds local-first Flutter apps on Linux'));
+    expect(
+      savedMemory,
+      isNot(contains('Extra verbose bullet')),
+    );
+
+    // Subtle "Memory updated" pill is shown and opens MemoryEditorScreen on tap.
+    expect(find.byKey(const Key('memory_updated_pill')), findsOneWidget);
+    expect(find.text('Memory updated'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('memory_updated_pill')));
+    await _settleWithRealIo(tester);
+    expect(find.byKey(const Key('memory_editor_field')), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('memory_editor_field')))
+          .controller!
+          .text,
+      savedMemory,
+    );
+    await tester.pageBack();
+    await _settleWithRealIo(tester);
+
+    // Turn 3: Next turn injects `<user_memory>` into the primary system prompt,
+    // and `should_update: false` leaves `memory.md` untouched.
+    await tester.enterText(
+      find.byKey(const Key('chat_input_field')),
+      'How should I structure my settings page?',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('send_or_stop_button')));
+    await _waitUntil(tester, () => auxMemoryRequests.length == 3);
+    await _settleWithRealIo(tester);
+
+    expect(primaryPayloads.length, 3);
+    final turn3System = (primaryPayloads[2]['messages'] as List<dynamic>)
+        .cast<Map<String, dynamic>>()
+        .firstWhere((m) => m['role'] == 'system')['content'] as String;
+    expect(turn3System, contains('Be concise and direct.'));
+    expect(turn3System, contains('<user_memory>\n$savedMemory\n</user_memory>'));
+
+    final memoryAfterTurn3 =
+        (await tester.runAsync(() => File(memoryPath).readAsString()))!;
+    expect(memoryAfterTurn3, savedMemory);
+    expect(find.byKey(const Key('memory_updated_pill')), findsNothing);
+  });
+
+  test('createAppOverrides wires memoryRepositoryProvider and postGenerationServiceProvider', () async {
+    final db = AppDatabase.inMemory(databaseFactory: databaseFactoryFfi);
+    await db.database;
+    final tempDir = await Directory.systemTemp.createTemp('firth_overrides_');
+    try {
+      final storage = LocalAttachmentStorage(
+        baseDirectoryProvider: () async => tempDir,
+      );
+      final memoryRepo = FileMemoryRepository(
+        baseDirectoryProvider: () async => tempDir,
+      );
+      final container = ProviderContainer(
+        overrides: createAppOverrides(
+          database: db,
+          attachmentStorage: storage,
+          mediaBridge: _FakeNativeMediaBridge(),
+          memoryRepository: memoryRepo,
+        ),
+      );
+      addTearDown(container.dispose);
+
+      expect(container.read(memoryRepositoryProvider), same(memoryRepo));
+      expect(
+        container.read(postGenerationServiceProvider),
+        isA<PostGenerationServiceImpl>(),
+      );
+      expect(
+        container.read(chatOrchestratorProvider),
+        isA<ChatOrchestratorImpl>(),
+      );
+    } finally {
+      await db.close();
+      if (await tempDir.exists()) {
+        await tempDir.delete(recursive: true);
+      }
     }
   });
 }

@@ -7,9 +7,11 @@ import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/models/models.dart';
 import '../settings/endpoint_editor_screen.dart';
+import '../settings/memory_editor_screen.dart';
 import '../settings/settings_screen.dart';
 import 'widgets/chat_composer.dart';
 import 'widgets/chat_drawer.dart';
+import 'widgets/follow_up_suggestions.dart';
 import 'widgets/message_bubble.dart';
 import 'widgets/model_switcher_sheet.dart';
 
@@ -47,6 +49,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   Future<void> _openSettings() async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+    );
+  }
+
+  Future<void> _openMemoryEditor() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const MemoryEditorScreen()),
     );
   }
 
@@ -89,10 +97,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final chatAsync = ref.watch(activeChatProvider);
 
     ref.listen<AsyncValue<ActiveChatState>>(activeChatProvider, (prev, next) {
-      final prevLen = prev?.valueOrNull?.messages.length ?? 0;
+      final prevState = prev?.valueOrNull;
+      final prevLen = prevState?.messages.length ?? 0;
+      final prevFollowUpLen = prevState?.followUpSuggestions.length ?? 0;
       final nextState = next.valueOrNull;
       if (nextState == null) return;
-      if (nextState.messages.length > prevLen || nextState.isStreaming) {
+      if (nextState.messages.length > prevLen ||
+          nextState.isStreaming ||
+          nextState.followUpSuggestions.length > prevFollowUpLen) {
         _scrollToBottom();
       }
     });
@@ -116,6 +128,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       chatState: chatState,
       endpointsState: endpointsState,
     );
+    final showFollowUps = !chatState.isStreaming &&
+        renderedItems.isNotEmpty &&
+        renderedItems.last.role == MessageRole.assistant &&
+        (chatState.followUpSuggestions.isNotEmpty ||
+            chatState.isGeneratingFollowUps);
 
     return Scaffold(
       drawer: ChatDrawer(
@@ -178,8 +195,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 : ListView.builder(
                     controller: _scrollController,
                     padding: const EdgeInsets.fromLTRB(18, 20, 18, 12),
-                    itemCount: renderedItems.length,
+                    itemCount: renderedItems.length + (showFollowUps ? 1 : 0),
                     itemBuilder: (context, index) {
+                      if (showFollowUps && index == renderedItems.length) {
+                        return FollowUpSuggestions(
+                          suggestions: chatState.followUpSuggestions,
+                          isLoading: chatState.isGeneratingFollowUps,
+                          onSelect: (question) => ref
+                              .read(activeChatProvider.notifier)
+                              .sendFollowUp(question),
+                        );
+                      }
                       final item = renderedItems[index];
                       final isLastAssistant =
                           !chatState.isStreaming &&
@@ -208,6 +234,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     },
                   ),
           ),
+          if (chatState.memoryNotice != null)
+            _MemoryNoticePill(
+              label: chatState.memoryNotice!,
+              onOpenMemory: _openMemoryEditor,
+              onDismiss: () =>
+                  ref.read(activeChatProvider.notifier).dismissMemoryNotice(),
+            ),
           Divider(height: 1, color: colors.hairline),
           ChatComposer(
             pendingAttachments: chatState.pendingAttachments,
@@ -546,6 +579,79 @@ class _EmptyChatCanvas extends StatelessWidget {
               ),
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MemoryNoticePill extends StatelessWidget {
+  const _MemoryNoticePill({
+    required this.label,
+    required this.onOpenMemory,
+    required this.onDismiss,
+  });
+
+  final String label;
+  final VoidCallback onOpenMemory;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.firth;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Material(
+          color: colors.surfaceSubtle,
+          shape: StadiumBorder(
+            side: BorderSide(color: colors.hairline, width: 0.75),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              InkWell(
+                key: const Key('memory_updated_pill'),
+                onTap: onOpenMemory,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(11, 5, 6, 5),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Icon(
+                        Icons.bookmark_outline_rounded,
+                        size: 13.5,
+                        color: colors.inkSecondary,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        label,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: colors.inkSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              InkWell(
+                key: const Key('dismiss_memory_notice_button'),
+                onTap: onDismiss,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 5, 9, 5),
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 13.5,
+                    color: colors.inkMuted,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

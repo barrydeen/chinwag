@@ -61,9 +61,24 @@ abstract interface class ConversationRepository {
 
   Future<void> updateConversationTitle(String id, String title);
 
+  Future<void> updateFollowUps(String conversationId, List<String> suggestions);
+
   Future<void> touchConversation(String id, DateTime updatedAt);
 
   Future<void> deleteConversation(String id);
+}
+
+/// Persistence contract for the local user memory document.
+abstract interface class MemoryRepository {
+  Future<String> readMemory();
+
+  /// Persists [content] (trimmed and capped to [maxChars] if provided),
+  /// returning the normalized/capped text actually saved.
+  Future<String> writeMemory(String content, {int? maxChars});
+
+  Future<void> clearMemory();
+
+  Future<String> getMemoryFilePath();
 }
 
 /// Persistence contract for chat messages and their attached local files metadata.

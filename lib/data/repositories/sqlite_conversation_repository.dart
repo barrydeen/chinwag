@@ -134,6 +134,26 @@ class SqliteConversationRepository implements ConversationRepository {
   }
 
   @override
+  Future<void> updateFollowUps(
+    String conversationId,
+    List<String> suggestions,
+  ) async {
+    final db = await _database.database;
+    final normalized = suggestions
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList(growable: false);
+    await db.update(
+      AppDatabase.tableConversations,
+      <String, Object?>{
+        'follow_ups_json': normalized.isEmpty ? null : jsonEncode(normalized),
+      },
+      where: 'id = ?',
+      whereArgs: <Object?>[conversationId],
+    );
+  }
+
+  @override
   Future<void> touchConversation(String id, DateTime updatedAt) async {
     final db = await _database.database;
     await db.update(

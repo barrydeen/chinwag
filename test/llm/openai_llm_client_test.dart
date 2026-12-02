@@ -593,5 +593,181 @@ void main() {
         isA<LlmException>().having((e) => e.isCancelled, 'isCancelled', isTrue),
       );
     });
+
+    test('completeChat sends non-streaming POST with optional params and strips reasoning blocks',
+        () async {
+      late http.BaseRequest capturedRequest;
+      late Map<String, dynamic> capturedBody;
+
+      final mockClient = MockClient.streaming((request, bodyStream) async {
+        capturedRequest = request;
+        final rawBody = await bodyStream.bytesToString();
+        capturedBody = jsonDecode(rawBody) as Map<String, dynamic>;
+        return http.StreamedResponse(
+          Stream<List<int>>.value(
+            utf8.encode(
+              jsonEncode(<String, Object?>{
+                'choices': <Map<String, Object?>>[
+                  <String, Object?>{
+                    'message': <String, Object?>{
+                      'role': 'assistant',
+                      'content':
+                          '<think>Let me figure out a good title.\nLine 2</think>\n'
+                              'Quantum <THOUGHT>maybe</THOUGHT>Tunneling '
+                              '<reasoning>ok</reasoning>Basics',
+                    },
+                  },
+                ],
+              }),
+            ),
+          ),
+          200,
+          headers: const <String, String>{'content-type': 'application/json'},
+        );
+      });
+
+      final client = OpenAiLlmClient(httpClient: mockClient);
+      final result = await client.completeChat(
+        endpoint: _endpoint(),
+        modelId: 'deepseek-r1',
+        messages: const <Map<String, dynamic>>[
+          <String, dynamic>{'role': 'system', 'content': 'Return title'},
+          <String, dynamic>{'role': 'user', 'content': 'Quantum tunneling'},
+        ],
+        temperature: 0.2,
+        maxTokens: 128,
+      );
+
+      expect(
+        capturedRequest.url.toString(),
+        'https://api.example.com/v1/chat/completions',
+      );
+      expect(capturedRequest.method, 'POST');
+      expect(capturedRequest.headers['Authorization'], 'Bearer sk-test-123');
+      expect(capturedBody['model'], 'deepseek-r1');
+      expect(capturedBody['stream'], isFalse);
+      expect(capturedBody['temperature'], 0.2);
+      expect(capturedBody['max_tokens'], 128);
+      expect(capturedBody['messages'], hasLength(2));
+      expect(result, 'Quantum Tunneling Basics');
+    });
+
+    test('completeChat supports text-parts list content and omits optional fields when null',
+        () async {
+      late http.BaseRequest capturedRequest;
+      late Map<String, dynamic> capturedBody;
+
+      final mockClient = MockClient.streaming((request, bodyStream) async {
+        capturedRequest = request;
+        capturedBody =
+            jsonDecode(await bodyStream.bytesToString()) as Map<String, dynamic>;
+        return http.StreamedResponse(
+          Stream<List<int>>.value(
+            utf8.encode(
+              jsonEncode(<String, Object?>{
+                'choices': <Map<String, Object?>>[
+                  <String, Object?>{
+                    'message': <String, Object?>{
+                      'role': 'assistant',
+                      'content': <Object?>[
+                        <String, Object?>{
+                          'type': 'thinking',
+                          'text': 'hidden thoughts',
+                        },
+                        <String, Object?>{'type': 'text', 'text': 'Part 1 '},
+                        <String, Object?>{'type': 'text', 'text': 'Part 2'},
+                      ],
+                    },
+                  },
+                ],
+              }),
+            ),
+          ),
+          200,
+        );
+      });
+
+      final client = OpenAiLlmClient(httpClient: mockClient);
+      final result = await client.completeChat(
+        endpoint: _endpoint(apiKey: null),
+        modelId: 'qwen-small',
+        messages: const <Map<String, dynamic>>[
+          <String, dynamic>{'role': 'user', 'content': 'hi'},
+        ],
+      );
+
+      expect(capturedRequest.headers.containsKey('Authorization'), isFalse);
+      expect(capturedBody.containsKey('temperature'), isFalse);
+      expect(capturedBody.containsKey('max_tokens'), isFalse);
+      expect(result, 'Part 1 Part 2');
+    });
+
+    test('completeChat throws LlmException on HTTP error and aborts on CancellationToken',
+        () async {
+      final errorClient = MockClient.streaming((request, bodyStream) async {
+        await bodyStream.drain<void>();
+        return http.StreamedResponse(
+          Stream<List<int>>.value(
+            utf8.encode('{"error":{"message":"Rate limited"}}'),
+          ),
+          429,
+        );
+      });
+
+      final client = OpenAiLlmClient(httpClient: errorClient);
+      await expectLater(
+        client.completeChat(
+          endpoint: _endpoint(),
+          modelId: 'm1',
+          messages: const <Map<String, dynamic>>[],
+        ),
+        throwsA(
+          isA<LlmException>()
+              .having((e) => e.statusCode, 'statusCode', 429)
+              .having((e) => e.message, 'message', 'Rate limited'),
+        ),
+      );
+
+      // Pre-cancelled token should fail immediately without hitting HTTP.
+      final preCancelled = CancellationToken()..cancel();
+      await expectLater(
+        client.completeChat(
+          endpoint: _endpoint(),
+          modelId: 'm1',
+          messages: const <Map<String, dynamic>>[],
+          cancelToken: preCancelled,
+        ),
+        throwsA(
+          isA<LlmException>().having((e) => e.isCancelled, 'isCancelled', isTrue),
+        ),
+      );
+
+      // Mid-flight cancellation while body stream is open.
+      final bodyController = StreamController<List<int>>();
+      final cancelToken = CancellationToken();
+      final hangingClient = MockClient.streaming((request, bodyStream) async {
+        await bodyStream.drain<void>();
+        return http.StreamedResponse(bodyController.stream, 200);
+      });
+      final cancellingLlmClient = OpenAiLlmClient(httpClient: hangingClient);
+
+      final future = cancellingLlmClient.completeChat(
+        endpoint: _endpoint(),
+        modelId: 'm1',
+        messages: const <Map<String, dynamic>>[],
+        cancelToken: cancelToken,
+      );
+
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      cancelToken.cancel();
+
+      await expectLater(
+        future,
+        throwsA(
+          isA<LlmException>().having((e) => e.isCancelled, 'isCancelled', isTrue),
+        ),
+      );
+      await bodyController.close();
+    });
   });
 }
