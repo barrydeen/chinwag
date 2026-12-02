@@ -8,11 +8,7 @@ import '../../../core/models/models.dart';
 
 /// Compact monochrome pill/card displaying a running or completed tool call.
 class ToolCallCard extends StatefulWidget {
-  const ToolCallCard({
-    super.key,
-    required this.status,
-    this.onOpenUrl,
-  });
+  const ToolCallCard({super.key, required this.status, this.onOpenUrl});
 
   final ToolCallStatus status;
   final Future<void> Function(String url)? onOpenUrl;
@@ -64,9 +60,7 @@ class _ToolCallCardState extends State<ToolCallCard> {
       if (rawUrl != null && rawUrl.isNotEmpty) {
         final host = Uri.tryParse(rawUrl)?.host;
         final target = (host != null && host.isNotEmpty) ? host : rawUrl;
-        return widget.status.isRunning
-            ? 'Reading: $target'
-            : 'Read: $target';
+        return widget.status.isRunning ? 'Reading: $target' : 'Read: $target';
       }
       return widget.status.isRunning ? 'Reading webpage…' : 'Read webpage';
     }
@@ -94,7 +88,8 @@ class _ToolCallCardState extends State<ToolCallCard> {
   Widget build(BuildContext context) {
     final colors = context.chinwag;
     final status = widget.status;
-    final hasDetails = status.sources.isNotEmpty ||
+    final hasDetails =
+        status.sources.isNotEmpty ||
         (status.outputText != null && status.outputText!.trim().isNotEmpty);
 
     return Container(
@@ -155,10 +150,7 @@ class _ToolCallCardState extends State<ToolCallCard> {
                           Text(
                             '${status.sources.length}',
                             style: ChinwagTheme.tabularStyle(
-                              TextStyle(
-                                fontSize: 11.5,
-                                color: colors.inkMuted,
-                              ),
+                              TextStyle(fontSize: 11.5, color: colors.inkMuted),
                             ),
                           ),
                         const SizedBox(width: 2),

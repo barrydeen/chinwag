@@ -35,10 +35,7 @@ class CancellationToken {
 /// A model entry returned by an OpenAI-compatible `GET /models` endpoint.
 @immutable
 class RemoteModelInfo {
-  const RemoteModelInfo({
-    required this.id,
-    this.ownedBy,
-  });
+  const RemoteModelInfo({required this.id, this.ownedBy});
 
   final String id;
   final String? ownedBy;
@@ -46,9 +43,7 @@ class RemoteModelInfo {
   @override
   bool operator ==(Object other) {
     return identical(this, other) ||
-        other is RemoteModelInfo &&
-            other.id == id &&
-            other.ownedBy == ownedBy;
+        other is RemoteModelInfo && other.id == id && other.ownedBy == ownedBy;
   }
 
   @override

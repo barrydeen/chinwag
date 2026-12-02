@@ -45,9 +45,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Future<void> _openMemoryEditor() async {
     await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => const MemoryEditorScreen(),
-      ),
+      MaterialPageRoute<void>(builder: (_) => const MemoryEditorScreen()),
     );
   }
 
@@ -67,10 +65,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ref.read(settingsProvider.notifier).clearAuxModel();
         },
         onSelectModel: (endpointId, modelId) {
-          ref.read(settingsProvider.notifier).setAuxModel(
-                endpointId: endpointId,
-                modelId: modelId,
-              );
+          ref
+              .read(settingsProvider.notifier)
+              .setAuxModel(endpointId: endpointId, modelId: modelId);
         },
       ),
     );
@@ -123,9 +120,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final auxModelLabel = _formatAuxModelLabel(settings, endpointsState);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Settings'),
-      ),
+      appBar: AppBar(title: const Text('Settings')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
         children: <Widget>[
@@ -165,78 +160,83 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               clipBehavior: Clip.antiAlias,
               child: Column(
-                children: List<Widget>.generate(endpointsState.endpoints.length,
-                    (index) {
-                  final endpoint = endpointsState.endpoints[index];
-                  final modelCount =
-                      endpointsState.modelsFor(endpoint.id).length;
-                  final modelText =
-                      modelCount == 1 ? '1 model' : '$modelCount models';
+                children: List<Widget>.generate(
+                  endpointsState.endpoints.length,
+                  (index) {
+                    final endpoint = endpointsState.endpoints[index];
+                    final modelCount = endpointsState
+                        .modelsFor(endpoint.id)
+                        .length;
+                    final modelText = modelCount == 1
+                        ? '1 model'
+                        : '$modelCount models';
 
-                  return Column(
-                    children: <Widget>[
-                      if (index > 0) Divider(height: 1, color: colors.hairline),
-                      ListTile(
-                        title: Row(
-                          children: <Widget>[
-                            Flexible(
-                              child: Text(
-                                endpoint.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w500,
-                                  color: colors.ink,
-                                ),
-                              ),
-                            ),
-                            if (endpoint.isDefault) ...<Widget>[
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: colors.surfaceSubtle,
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(
-                                    color: colors.hairline,
-                                    width: 0.75,
-                                  ),
-                                ),
+                    return Column(
+                      children: <Widget>[
+                        if (index > 0)
+                          Divider(height: 1, color: colors.hairline),
+                        ListTile(
+                          title: Row(
+                            children: <Widget>[
+                              Flexible(
                                 child: Text(
-                                  'Default',
+                                  endpoint.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontSize: 10.5,
+                                    fontSize: 14.5,
                                     fontWeight: FontWeight.w500,
-                                    color: colors.inkSecondary,
+                                    color: colors.ink,
                                   ),
                                 ),
                               ),
+                              if (endpoint.isDefault) ...<Widget>[
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: colors.surfaceSubtle,
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(
+                                      color: colors.hairline,
+                                      width: 0.75,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'Default',
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w500,
+                                      color: colors.inkSecondary,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ],
-                          ],
-                        ),
-                        subtitle: Text(
-                          '${endpoint.normalizedBaseUrl} · $modelText',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
+                          ),
+                          subtitle: Text(
+                            '${endpoint.normalizedBaseUrl} · $modelText',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: colors.inkMuted,
+                            ),
+                          ),
+                          trailing: Icon(
+                            Icons.chevron_right_rounded,
+                            size: 19,
                             color: colors.inkMuted,
                           ),
+                          onTap: () => _openEditor(endpoint: endpoint),
                         ),
-                        trailing: Icon(
-                          Icons.chevron_right_rounded,
-                          size: 19,
-                          color: colors.inkMuted,
-                        ),
-                        onTap: () => _openEditor(endpoint: endpoint),
-                      ),
-                    ],
-                  );
-                }),
+                      ],
+                    );
+                  },
+                ),
               ),
             ),
           const SizedBox(height: 28),
@@ -281,7 +281,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   key: const Key('aux_model_tile'),
                   title: const Text(
                     'Aux model',
-                    style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500),
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                   subtitle: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -320,11 +323,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       .setFollowUpsEnabled(value),
                   title: const Text(
                     'Follow-up questions',
-                    style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500),
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                   subtitle: Text(
                     'Suggest 3 next questions after each reply',
-                    style: TextStyle(fontSize: 12.5, color: colors.inkSecondary),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: colors.inkSecondary,
+                    ),
                   ),
                 ),
               ],
@@ -350,11 +359,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       .setMemoryEnabled(value),
                   title: const Text(
                     'Memory',
-                    style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500),
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                   subtitle: Text(
                     'Remember key facts across chats',
-                    style: TextStyle(fontSize: 12.5, color: colors.inkSecondary),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: colors.inkSecondary,
+                    ),
                   ),
                 ),
                 Divider(height: 1, color: colors.hairline),
@@ -362,7 +377,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   key: const Key('memory_cap_tile'),
                   title: const Text(
                     'Memory character cap',
-                    style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500),
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                   subtitle: Text(
                     '${formatCharCount(settings.memoryMaxChars)} chars',
@@ -382,7 +400,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   key: const Key('memory_file_tile'),
                   title: const Text(
                     'Memory file',
-                    style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500),
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                   subtitle: Text(
                     '${formatCharCount(memoryState.charCount)} / ${formatCharCount(settings.memoryMaxChars)} chars',
@@ -453,14 +474,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             key: const Key('video_mode_selector'),
             showSelectedIcon: false,
             segments: const <ButtonSegment<bool>>[
-              ButtonSegment<bool>(
-                value: false,
-                label: Text('Keyframes'),
-              ),
-              ButtonSegment<bool>(
-                value: true,
-                label: Text('Native raw video'),
-              ),
+              ButtonSegment<bool>(value: false, label: Text('Keyframes')),
+              ButtonSegment<bool>(value: true, label: Text('Native raw video')),
             ],
             selected: <bool>{settings.videoSendRawDefault},
             onSelectionChanged: (selection) {
@@ -490,9 +505,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               hintText: 'Optional instructions applied to new conversations…',
             ),
             onChanged: (value) {
-              ref
-                  .read(settingsProvider.notifier)
-                  .setDefaultSystemPrompt(value);
+              ref.read(settingsProvider.notifier).setDefaultSystemPrompt(value);
             },
           ),
         ],
@@ -580,11 +593,7 @@ class _AuxModelPickerSheet extends StatelessWidget {
                       ),
                     ),
                     trailing: isDefaultSelected
-                        ? Icon(
-                            Icons.check_rounded,
-                            size: 18,
-                            color: colors.ink,
-                          )
+                        ? Icon(Icons.check_rounded, size: 18, color: colors.ink)
                         : null,
                     onTap: () {
                       onSelectSameAsChat();
@@ -626,8 +635,9 @@ class _AuxModelPickerSheet extends StatelessWidget {
                           ),
                         )
                       else
-                        for (final model
-                            in endpointsState.modelsFor(endpoint.id))
+                        for (final model in endpointsState.modelsFor(
+                          endpoint.id,
+                        ))
                           ListTile(
                             key: Key(
                               'aux_model_option_${endpoint.id}_${model.modelId}',
@@ -637,7 +647,8 @@ class _AuxModelPickerSheet extends StatelessWidget {
                               horizontal: 20,
                               vertical: 2,
                             ),
-                            tileColor: selectedEndpointId == endpoint.id &&
+                            tileColor:
+                                selectedEndpointId == endpoint.id &&
                                     selectedModelId == model.modelId
                                 ? colors.surfaceSubtle
                                 : Colors.transparent,
@@ -647,7 +658,8 @@ class _AuxModelPickerSheet extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 14.5,
-                                fontWeight: selectedEndpointId == endpoint.id &&
+                                fontWeight:
+                                    selectedEndpointId == endpoint.id &&
                                         selectedModelId == model.modelId
                                     ? FontWeight.w600
                                     : FontWeight.w400,
@@ -665,7 +677,8 @@ class _AuxModelPickerSheet extends StatelessWidget {
                                     ),
                                   )
                                 : null,
-                            trailing: selectedEndpointId == endpoint.id &&
+                            trailing:
+                                selectedEndpointId == endpoint.id &&
                                     selectedModelId == model.modelId
                                 ? Icon(
                                     Icons.check_rounded,
@@ -748,7 +761,8 @@ class _MemoryCapDialogState extends State<_MemoryCapDialog> {
   Widget build(BuildContext context) {
     final colors = context.chinwag;
     final parsed = _parsedValue;
-    final willExceed = parsed != null &&
+    final willExceed =
+        parsed != null &&
         parsed >= AppSettings.minMemoryMaxChars &&
         widget.currentMemoryLength > parsed;
 
@@ -842,10 +856,7 @@ class _MemoryCapDialogState extends State<_MemoryCapDialog> {
 }
 
 class _SectionHeading extends StatelessWidget {
-  const _SectionHeading({
-    required this.title,
-    this.trailing,
-  });
+  const _SectionHeading({required this.title, this.trailing});
 
   final String title;
   final Widget? trailing;

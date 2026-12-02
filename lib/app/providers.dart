@@ -65,10 +65,7 @@ final attachmentStorageProvider = Provider<AttachmentStorage?>((ref) => null);
 
 @immutable
 class PickedMediaFile {
-  const PickedMediaFile({
-    required this.path,
-    this.name,
-  });
+  const PickedMediaFile({required this.path, this.name});
 
   final String path;
   final String? name;
@@ -83,7 +80,7 @@ abstract interface class MediaPickerAdapter {
 
 class PlatformMediaPickerAdapter implements MediaPickerAdapter {
   PlatformMediaPickerAdapter({ImagePicker? imagePicker})
-      : _imagePicker = imagePicker ?? ImagePicker();
+    : _imagePicker = imagePicker ?? ImagePicker();
 
   final ImagePicker _imagePicker;
 
@@ -203,8 +200,9 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
   }
 }
 
-final settingsProvider =
-    AsyncNotifierProvider<SettingsNotifier, AppSettings>(SettingsNotifier.new);
+final settingsProvider = AsyncNotifierProvider<SettingsNotifier, AppSettings>(
+  SettingsNotifier.new,
+);
 
 // ---------------------------------------------------------------------------
 // Local User Memory
@@ -224,11 +222,7 @@ class MemoryState {
 
   int get charCount => content.length;
 
-  MemoryState copyWith({
-    String? content,
-    String? filePath,
-    bool? isLoading,
-  }) {
+  MemoryState copyWith({String? content, String? filePath, bool? isLoading}) {
     return MemoryState(
       content: content ?? this.content,
       filePath: filePath ?? this.filePath,
@@ -261,11 +255,7 @@ class MemoryNotifier extends AsyncNotifier<MemoryState> {
       repo.getMemoryFilePath(),
     ]);
     state = AsyncData<MemoryState>(
-      MemoryState(
-        content: results[0],
-        filePath: results[1],
-        isLoading: false,
-      ),
+      MemoryState(content: results[0], filePath: results[1], isLoading: false),
     );
   }
 
@@ -278,11 +268,7 @@ class MemoryNotifier extends AsyncNotifier<MemoryState> {
         ? current.filePath
         : await repo.getMemoryFilePath();
     state = AsyncData<MemoryState>(
-      MemoryState(
-        content: saved,
-        filePath: filePath,
-        isLoading: false,
-      ),
+      MemoryState(content: saved, filePath: filePath, isLoading: false),
     );
     return saved;
   }
@@ -296,17 +282,14 @@ class MemoryNotifier extends AsyncNotifier<MemoryState> {
         ? current.filePath
         : await repo.getMemoryFilePath();
     state = AsyncData<MemoryState>(
-      MemoryState(
-        content: '',
-        filePath: filePath,
-        isLoading: false,
-      ),
+      MemoryState(content: '', filePath: filePath, isLoading: false),
     );
   }
 }
 
-final memoryProvider =
-    AsyncNotifierProvider<MemoryNotifier, MemoryState>(MemoryNotifier.new);
+final memoryProvider = AsyncNotifierProvider<MemoryNotifier, MemoryState>(
+  MemoryNotifier.new,
+);
 
 // ---------------------------------------------------------------------------
 // Endpoints & Models
@@ -424,8 +407,8 @@ class EndpointsNotifier extends AsyncNotifier<EndpointsState> {
 
 final endpointsStateProvider =
     AsyncNotifierProvider<EndpointsNotifier, EndpointsState>(
-  EndpointsNotifier.new,
-);
+      EndpointsNotifier.new,
+    );
 
 // ---------------------------------------------------------------------------
 // Conversations list & local search
@@ -480,8 +463,8 @@ class ConversationsNotifier extends AsyncNotifier<List<Conversation>> {
 
 final conversationsProvider =
     AsyncNotifierProvider<ConversationsNotifier, List<Conversation>>(
-  ConversationsNotifier.new,
-);
+      ConversationsNotifier.new,
+    );
 
 // ---------------------------------------------------------------------------
 // Active Chat State & Controller
@@ -585,15 +568,15 @@ class ActiveChatNotifier extends AsyncNotifier<ActiveChatState> {
       _cancelPostGeneration();
     });
 
-    ref.listen<AsyncValue<EndpointsState>>(
-      endpointsStateProvider,
-      (previous, next) {
-        final endpointsState = next.valueOrNull;
-        final current = state.valueOrNull;
-        if (endpointsState == null || current == null) return;
-        _reconcileModelSelection(endpointsState, current);
-      },
-    );
+    ref.listen<AsyncValue<EndpointsState>>(endpointsStateProvider, (
+      previous,
+      next,
+    ) {
+      final endpointsState = next.valueOrNull;
+      final current = state.valueOrNull;
+      if (endpointsState == null || current == null) return;
+      _reconcileModelSelection(endpointsState, current);
+    });
 
     final settings = await ref.read(settingsProvider.future);
     final endpointsState = await ref.read(endpointsStateProvider.future);
@@ -613,8 +596,9 @@ class ActiveChatNotifier extends AsyncNotifier<ActiveChatState> {
     EndpointsState endpointsState,
     ActiveChatState current,
   ) {
-    final existingEndpoint =
-        endpointsState.endpointById(current.selectedEndpointId);
+    final existingEndpoint = endpointsState.endpointById(
+      current.selectedEndpointId,
+    );
     if (existingEndpoint != null) {
       final models = endpointsState.modelsFor(existingEndpoint.id);
       if (current.selectedModelId != null &&
@@ -681,8 +665,9 @@ class ActiveChatNotifier extends AsyncNotifier<ActiveChatState> {
     if (endpointsState.endpointById(endpointId) == null) {
       final fallback = endpointsState.defaultEndpoint;
       endpointId = fallback?.id;
-      modelId =
-          fallback != null ? endpointsState.firstModelFor(fallback.id)?.modelId : null;
+      modelId = fallback != null
+          ? endpointsState.firstModelFor(fallback.id)?.modelId
+          : null;
     } else if (endpointId != null &&
         endpointsState.findModel(endpointId, modelId) == null) {
       modelId = endpointsState.firstModelFor(endpointId)?.modelId;
@@ -717,8 +702,9 @@ class ActiveChatNotifier extends AsyncNotifier<ActiveChatState> {
     if (endpointsState.endpointById(endpointId) == null) {
       final fallback = endpointsState.defaultEndpoint;
       endpointId = fallback?.id;
-      modelId =
-          fallback != null ? endpointsState.firstModelFor(fallback.id)?.modelId : null;
+      modelId = fallback != null
+          ? endpointsState.firstModelFor(fallback.id)?.modelId
+          : null;
     } else if (endpointId != null && modelId == null) {
       modelId = endpointsState.firstModelFor(endpointId)?.modelId;
     }
@@ -730,8 +716,9 @@ class ActiveChatNotifier extends AsyncNotifier<ActiveChatState> {
         selectedEndpointId: endpointId,
         selectedModelId: modelId,
         toolsEnabled: conversation.toolsEnabled,
-        followUpSuggestions:
-            List<String>.unmodifiable(conversation.followUpSuggestions),
+        followUpSuggestions: List<String>.unmodifiable(
+          conversation.followUpSuggestions,
+        ),
       ),
     );
   }
@@ -755,7 +742,9 @@ class ActiveChatNotifier extends AsyncNotifier<ActiveChatState> {
     );
 
     if (updatedConversation != null) {
-      await ref.read(conversationRepositoryProvider).updateConversationModel(
+      await ref
+          .read(conversationRepositoryProvider)
+          .updateConversationModel(
             updatedConversation.id,
             endpointId: endpointId,
             modelId: modelId,
@@ -783,10 +772,7 @@ class ActiveChatNotifier extends AsyncNotifier<ActiveChatState> {
     if (updatedConversation != null) {
       await ref
           .read(conversationRepositoryProvider)
-          .updateConversationToolsEnabled(
-            updatedConversation.id,
-            nextEnabled,
-          );
+          .updateConversationToolsEnabled(updatedConversation.id, nextEnabled);
     }
   }
 
@@ -824,8 +810,11 @@ class ActiveChatNotifier extends AsyncNotifier<ActiveChatState> {
   }
 
   Future<void> _attachWithProcessor(
-    Future<ChatAttachment> Function(MediaProcessor processor, AppSettings settings)
-        action,
+    Future<ChatAttachment> Function(
+      MediaProcessor processor,
+      AppSettings settings,
+    )
+    action,
   ) async {
     final current = state.valueOrNull;
     if (current == null) return;
@@ -864,9 +853,10 @@ class ActiveChatNotifier extends AsyncNotifier<ActiveChatState> {
     if (current == null) return;
     state = AsyncData<ActiveChatState>(
       current.copyWith(
-        pendingAttachments: List<ChatAttachment>.unmodifiable(
-          <ChatAttachment>[...current.pendingAttachments, attachment],
-        ),
+        pendingAttachments: List<ChatAttachment>.unmodifiable(<ChatAttachment>[
+          ...current.pendingAttachments,
+          attachment,
+        ]),
       ),
     );
   }
@@ -990,9 +980,9 @@ class ActiveChatNotifier extends AsyncNotifier<ActiveChatState> {
         createdAt: now,
         updatedAt: now,
       );
-      await ref.read(conversationRepositoryProvider).saveConversation(
-            conversation,
-          );
+      await ref
+          .read(conversationRepositoryProvider)
+          .saveConversation(conversation);
       unawaited(ref.read(conversationsProvider.notifier).refresh());
     } else if (conversation.followUpSuggestions.isNotEmpty) {
       conversation = conversation.copyWith(
@@ -1015,9 +1005,10 @@ class ActiveChatNotifier extends AsyncNotifier<ActiveChatState> {
       attachments: attachments,
     );
 
-    final optimisticMessages = List<ChatMessage>.unmodifiable(
-      <ChatMessage>[...current.messages, optimisticUserMessage],
-    );
+    final optimisticMessages = List<ChatMessage>.unmodifiable(<ChatMessage>[
+      ...current.messages,
+      optimisticUserMessage,
+    ]);
 
     state = AsyncData<ActiveChatState>(
       current.copyWith(
@@ -1037,7 +1028,9 @@ class ActiveChatNotifier extends AsyncNotifier<ActiveChatState> {
     final cancelToken = CancellationToken();
     _cancelToken = cancelToken;
 
-    final stream = ref.read(chatOrchestratorProvider).sendUserMessage(
+    final stream = ref
+        .read(chatOrchestratorProvider)
+        .sendUserMessage(
           conversation: conversation,
           endpoint: endpoint,
           modelId: modelId,
@@ -1092,14 +1085,15 @@ class ActiveChatNotifier extends AsyncNotifier<ActiveChatState> {
     final cancelToken = CancellationToken();
     _cancelToken = cancelToken;
 
-    final stream =
-        ref.read(chatOrchestratorProvider).regenerateLastAssistantMessage(
-              conversation: clearedConversation,
-              endpoint: endpoint,
-              modelId: modelId,
-              toolsEnabled: current.toolsEnabled,
-              cancelToken: cancelToken,
-            );
+    final stream = ref
+        .read(chatOrchestratorProvider)
+        .regenerateLastAssistantMessage(
+          conversation: clearedConversation,
+          endpoint: endpoint,
+          modelId: modelId,
+          toolsEnabled: current.toolsEnabled,
+          cancelToken: cancelToken,
+        );
 
     _listenToTurnStream(conversation.id, endpoint, modelId, stream);
   }
@@ -1172,10 +1166,7 @@ class ActiveChatNotifier extends AsyncNotifier<ActiveChatState> {
         final latest = state.valueOrNull;
         if (latest != null && latest.isStreaming) {
           state = AsyncData<ActiveChatState>(
-            latest.copyWith(
-              isStreaming: false,
-              liveUpdate: null,
-            ),
+            latest.copyWith(isStreaming: false, liveUpdate: null),
           );
           unawaited(_reloadMessages(conversationId));
           unawaited(ref.read(conversationsProvider.notifier).refresh());
@@ -1276,10 +1267,7 @@ class ActiveChatNotifier extends AsyncNotifier<ActiveChatState> {
           );
           if (postCancelToken.isCancelled) return;
           final cleaned = List<String>.unmodifiable(
-            suggestions
-                .map((s) => s.trim())
-                .where((s) => s.isNotEmpty)
-                .take(3),
+            suggestions.map((s) => s.trim()).where((s) => s.isNotEmpty).take(3),
           );
           await ref
               .read(conversationRepositoryProvider)
@@ -1364,8 +1352,9 @@ class ActiveChatNotifier extends AsyncNotifier<ActiveChatState> {
   Future<void> _reloadMessages(String conversationId) async {
     final latest = state.valueOrNull;
     if (latest == null || latest.conversation?.id != conversationId) return;
-    final persisted =
-        await ref.read(messageRepositoryProvider).listMessages(conversationId);
+    final persisted = await ref
+        .read(messageRepositoryProvider)
+        .listMessages(conversationId);
     final current = state.valueOrNull;
     if (current == null || current.conversation?.id != conversationId) return;
     state = AsyncData<ActiveChatState>(
@@ -1409,5 +1398,5 @@ class ActiveChatNotifier extends AsyncNotifier<ActiveChatState> {
 
 final activeChatProvider =
     AsyncNotifierProvider<ActiveChatNotifier, ActiveChatState>(
-  ActiveChatNotifier.new,
-);
+      ActiveChatNotifier.new,
+    );

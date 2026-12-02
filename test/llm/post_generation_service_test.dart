@@ -58,8 +58,7 @@ class _FakeLlmClient implements LlmClient {
     List<ToolDefinition> tools = const <ToolDefinition>[],
     bool includeUsage = true,
     CancellationToken? cancelToken,
-  }) =>
-      const Stream<LlmStreamEvent>.empty();
+  }) => const Stream<LlmStreamEvent>.empty();
 }
 
 class _FakeEndpointRepo implements EndpointRepository {
@@ -172,115 +171,122 @@ void main() {
   });
 
   group('PostGenerationServiceImpl - Aux model routing & fallback', () {
-    test('routes to configured auxiliary endpoint and model when present',
-        () async {
-      settingsRepo.current = AppSettings.defaults.copyWith(
-        auxEndpointId: auxEndpoint.id,
-        auxModelId: 'qwen2.5:3b',
-      );
-      final llm = _FakeLlmClient((_) async => 'Flutter State Management');
-      final service = PostGenerationServiceImpl(
-        llmClient: llm,
-        endpointRepository: endpointRepo,
-        settingsRepository: settingsRepo,
-        memoryRepository: memoryRepo,
-      );
+    test(
+      'routes to configured auxiliary endpoint and model when present',
+      () async {
+        settingsRepo.current = AppSettings.defaults.copyWith(
+          auxEndpointId: auxEndpoint.id,
+          auxModelId: 'qwen2.5:3b',
+        );
+        final llm = _FakeLlmClient((_) async => 'Flutter State Management');
+        final service = PostGenerationServiceImpl(
+          llmClient: llm,
+          endpointRepository: endpointRepo,
+          settingsRepository: settingsRepo,
+          memoryRepository: memoryRepo,
+        );
 
-      final title = await service.generateTitle(
-        fallbackEndpoint: mainEndpoint,
-        fallbackModelId: 'gpt-4o',
-        userPrompt: 'Compare Riverpod and Bloc',
-        assistantResponse: 'Here is a comparison...',
-      );
+        final title = await service.generateTitle(
+          fallbackEndpoint: mainEndpoint,
+          fallbackModelId: 'gpt-4o',
+          userPrompt: 'Compare Riverpod and Bloc',
+          assistantResponse: 'Here is a comparison...',
+        );
 
-      expect(title, 'Flutter State Management');
-      expect(llm.calls.single.endpoint.id, auxEndpoint.id);
-      expect(llm.calls.single.modelId, 'qwen2.5:3b');
-    });
+        expect(title, 'Flutter State Management');
+        expect(llm.calls.single.endpoint.id, auxEndpoint.id);
+        expect(llm.calls.single.modelId, 'qwen2.5:3b');
+      },
+    );
 
-    test('falls back to main endpoint and model when aux is unset or endpoint deleted',
-        () async {
-      final llm = _FakeLlmClient((_) async => 'Fallback Title');
-      final service = PostGenerationServiceImpl(
-        llmClient: llm,
-        endpointRepository: endpointRepo,
-        settingsRepository: settingsRepo,
-        memoryRepository: memoryRepo,
-      );
+    test(
+      'falls back to main endpoint and model when aux is unset or endpoint deleted',
+      () async {
+        final llm = _FakeLlmClient((_) async => 'Fallback Title');
+        final service = PostGenerationServiceImpl(
+          llmClient: llm,
+          endpointRepository: endpointRepo,
+          settingsRepository: settingsRepo,
+          memoryRepository: memoryRepo,
+        );
 
-      // Case 1: aux unset
-      await service.generateTitle(
-        fallbackEndpoint: mainEndpoint,
-        fallbackModelId: 'gpt-4o',
-        userPrompt: 'Hello world',
-        assistantResponse: 'Hi!',
-      );
-      expect(llm.calls.last.endpoint.id, mainEndpoint.id);
-      expect(llm.calls.last.modelId, 'gpt-4o');
+        // Case 1: aux unset
+        await service.generateTitle(
+          fallbackEndpoint: mainEndpoint,
+          fallbackModelId: 'gpt-4o',
+          userPrompt: 'Hello world',
+          assistantResponse: 'Hi!',
+        );
+        expect(llm.calls.last.endpoint.id, mainEndpoint.id);
+        expect(llm.calls.last.modelId, 'gpt-4o');
 
-      // Case 2: aux endpoint deleted from repository
-      settingsRepo.current = AppSettings.defaults.copyWith(
-        auxEndpointId: 'deleted-ep-id',
-        auxModelId: 'ghost-model',
-      );
-      await service.generateTitle(
-        fallbackEndpoint: mainEndpoint,
-        fallbackModelId: 'gpt-4o',
-        userPrompt: 'Hello again',
-        assistantResponse: 'Hi again!',
-      );
-      expect(llm.calls.last.endpoint.id, mainEndpoint.id);
-      expect(llm.calls.last.modelId, 'gpt-4o');
-    });
+        // Case 2: aux endpoint deleted from repository
+        settingsRepo.current = AppSettings.defaults.copyWith(
+          auxEndpointId: 'deleted-ep-id',
+          auxModelId: 'ghost-model',
+        );
+        await service.generateTitle(
+          fallbackEndpoint: mainEndpoint,
+          fallbackModelId: 'gpt-4o',
+          userPrompt: 'Hello again',
+          assistantResponse: 'Hi again!',
+        );
+        expect(llm.calls.last.endpoint.id, mainEndpoint.id);
+        expect(llm.calls.last.modelId, 'gpt-4o');
+      },
+    );
   });
 
   group('PostGenerationServiceImpl - generateTitle', () {
-    test('cleans thinking tags, quotes, markdown, prefixes, newlines, and caps at 60 chars',
-        () async {
-      final responses = <String>[
-        '<think>picking a title</think>\n"Title: **SQLite Schema Migrations.**"\nExtra line',
-        'A very long conversation title that intentionally goes well past the sixty character maximum limit for sidebar display',
-        '   ',
-      ];
-      var idx = 0;
-      final llm = _FakeLlmClient((_) async => responses[idx++]);
-      final service = PostGenerationServiceImpl(
-        llmClient: llm,
-        endpointRepository: endpointRepo,
-        settingsRepository: settingsRepo,
-        memoryRepository: memoryRepo,
-      );
+    test(
+      'cleans thinking tags, quotes, markdown, prefixes, newlines, and caps at 60 chars',
+      () async {
+        final responses = <String>[
+          '<think>picking a title</think>\n"Title: **SQLite Schema Migrations.**"\nExtra line',
+          'A very long conversation title that intentionally goes well past the sixty character maximum limit for sidebar display',
+          '   ',
+        ];
+        var idx = 0;
+        final llm = _FakeLlmClient((_) async => responses[idx++]);
+        final service = PostGenerationServiceImpl(
+          llmClient: llm,
+          endpointRepository: endpointRepo,
+          settingsRepository: settingsRepo,
+          memoryRepository: memoryRepo,
+        );
 
-      final t1 = await service.generateTitle(
-        fallbackEndpoint: mainEndpoint,
-        fallbackModelId: 'm1',
-        userPrompt: 'How do SQLite migrations work?',
-        assistantResponse: 'Use onUpgrade...',
-      );
-      expect(t1, 'SQLite Schema Migrations');
+        final t1 = await service.generateTitle(
+          fallbackEndpoint: mainEndpoint,
+          fallbackModelId: 'm1',
+          userPrompt: 'How do SQLite migrations work?',
+          assistantResponse: 'Use onUpgrade...',
+        );
+        expect(t1, 'SQLite Schema Migrations');
 
-      final t2 = await service.generateTitle(
-        fallbackEndpoint: mainEndpoint,
-        fallbackModelId: 'm1',
-        userPrompt: 'Long topic',
-        assistantResponse: 'Long answer',
-      );
-      expect(t2, isNotNull);
-      expect(t2!.length, lessThanOrEqualTo(60));
-      expect(t2, startsWith('A very long conversation title'));
+        final t2 = await service.generateTitle(
+          fallbackEndpoint: mainEndpoint,
+          fallbackModelId: 'm1',
+          userPrompt: 'Long topic',
+          assistantResponse: 'Long answer',
+        );
+        expect(t2, isNotNull);
+        expect(t2!.length, lessThanOrEqualTo(60));
+        expect(t2, startsWith('A very long conversation title'));
 
-      final t3 = await service.generateTitle(
-        fallbackEndpoint: mainEndpoint,
-        fallbackModelId: 'm1',
-        userPrompt: 'Empty output test',
-        assistantResponse: 'Response',
-      );
-      expect(t3, isNull);
-    });
+        final t3 = await service.generateTitle(
+          fallbackEndpoint: mainEndpoint,
+          fallbackModelId: 'm1',
+          userPrompt: 'Empty output test',
+          assistantResponse: 'Response',
+        );
+        expect(t3, isNull);
+      },
+    );
 
     test('returns null on LLM error without throwing', () async {
       final llm = _FakeLlmClient(
-        (_) async => throw const LlmException('Server unavailable', statusCode: 503),
+        (_) async =>
+            throw const LlmException('Server unavailable', statusCode: 503),
       );
       final service = PostGenerationServiceImpl(
         llmClient: llm,
@@ -310,88 +316,95 @@ void main() {
       ),
     ];
 
-    test('parses strict JSON object {"questions": [...]} and caps at 3', () async {
-      final llm = _FakeLlmClient(
-        (_) async =>
-            '{"questions": ["How do SendPort and ReceivePort work?", "When should I use Isolate.run?", "How do isolates affect memory usage?", "Extra 4th question?"]}',
-      );
-      final service = PostGenerationServiceImpl(
-        llmClient: llm,
-        endpointRepository: endpointRepo,
-        settingsRepository: settingsRepo,
-        memoryRepository: memoryRepo,
-      );
+    test(
+      'parses strict JSON object {"questions": [...]} and caps at 3',
+      () async {
+        final llm = _FakeLlmClient(
+          (_) async =>
+              '{"questions": ["How do SendPort and ReceivePort work?", "When should I use Isolate.run?", "How do isolates affect memory usage?", "Extra 4th question?"]}',
+        );
+        final service = PostGenerationServiceImpl(
+          llmClient: llm,
+          endpointRepository: endpointRepo,
+          settingsRepository: settingsRepo,
+          memoryRepository: memoryRepo,
+        );
 
-      final result = await service.generateFollowUps(
-        fallbackEndpoint: mainEndpoint,
-        fallbackModelId: 'm1',
-        recentMessages: sampleMessages,
-      );
+        final result = await service.generateFollowUps(
+          fallbackEndpoint: mainEndpoint,
+          fallbackModelId: 'm1',
+          recentMessages: sampleMessages,
+        );
 
-      expect(result, const <String>[
-        'How do SendPort and ReceivePort work?',
-        'When should I use Isolate.run?',
-        'How do isolates affect memory usage?',
-      ]);
-    });
+        expect(result, const <String>[
+          'How do SendPort and ReceivePort work?',
+          'When should I use Isolate.run?',
+          'How do isolates affect memory usage?',
+        ]);
+      },
+    );
 
-    test('parses top-level JSON array and strips thinking tags + code fences',
-        () async {
-      final llm = _FakeLlmClient(
-        (_) async =>
-            '<think>Brainstorming follow-ups...</think>\n'
-            '```json\n'
-            '["Can isolates share immutable data?", "Can isolates share immutable data?", "How to cancel a running isolate?", "What is compute() in Flutter?"]\n'
-            '```',
-      );
-      final service = PostGenerationServiceImpl(
-        llmClient: llm,
-        endpointRepository: endpointRepo,
-        settingsRepository: settingsRepo,
-        memoryRepository: memoryRepo,
-      );
+    test(
+      'parses top-level JSON array and strips thinking tags + code fences',
+      () async {
+        final llm = _FakeLlmClient(
+          (_) async =>
+              '<think>Brainstorming follow-ups...</think>\n'
+              '```json\n'
+              '["Can isolates share immutable data?", "Can isolates share immutable data?", "How to cancel a running isolate?", "What is compute() in Flutter?"]\n'
+              '```',
+        );
+        final service = PostGenerationServiceImpl(
+          llmClient: llm,
+          endpointRepository: endpointRepo,
+          settingsRepository: settingsRepo,
+          memoryRepository: memoryRepo,
+        );
 
-      final result = await service.generateFollowUps(
-        fallbackEndpoint: mainEndpoint,
-        fallbackModelId: 'm1',
-        recentMessages: sampleMessages,
-      );
+        final result = await service.generateFollowUps(
+          fallbackEndpoint: mainEndpoint,
+          fallbackModelId: 'm1',
+          recentMessages: sampleMessages,
+        );
 
-      expect(result, const <String>[
-        'Can isolates share immutable data?',
-        'How to cancel a running isolate?',
-        'What is compute() in Flutter?',
-      ]);
-    });
+        expect(result, const <String>[
+          'Can isolates share immutable data?',
+          'How to cancel a running isolate?',
+          'What is compute() in Flutter?',
+        ]);
+      },
+    );
 
-    test('falls back to numbered/bulleted lines when local model ignores JSON',
-        () async {
-      final llm = _FakeLlmClient(
-        (_) async =>
-            'Here are 3 follow-up questions:\n'
-            '1. How do I pass large byte buffers without copying?\n'
-            '2. What happens when an isolate throws an unhandled exception?\n'
-            '3. How do isolates compare to OS threads?',
-      );
-      final service = PostGenerationServiceImpl(
-        llmClient: llm,
-        endpointRepository: endpointRepo,
-        settingsRepository: settingsRepo,
-        memoryRepository: memoryRepo,
-      );
+    test(
+      'falls back to numbered/bulleted lines when local model ignores JSON',
+      () async {
+        final llm = _FakeLlmClient(
+          (_) async =>
+              'Here are 3 follow-up questions:\n'
+              '1. How do I pass large byte buffers without copying?\n'
+              '2. What happens when an isolate throws an unhandled exception?\n'
+              '3. How do isolates compare to OS threads?',
+        );
+        final service = PostGenerationServiceImpl(
+          llmClient: llm,
+          endpointRepository: endpointRepo,
+          settingsRepository: settingsRepo,
+          memoryRepository: memoryRepo,
+        );
 
-      final result = await service.generateFollowUps(
-        fallbackEndpoint: mainEndpoint,
-        fallbackModelId: 'm1',
-        recentMessages: sampleMessages,
-      );
+        final result = await service.generateFollowUps(
+          fallbackEndpoint: mainEndpoint,
+          fallbackModelId: 'm1',
+          recentMessages: sampleMessages,
+        );
 
-      expect(result, const <String>[
-        'How do I pass large byte buffers without copying?',
-        'What happens when an isolate throws an unhandled exception?',
-        'How do isolates compare to OS threads?',
-      ]);
-    });
+        expect(result, const <String>[
+          'How do I pass large byte buffers without copying?',
+          'What happens when an isolate throws an unhandled exception?',
+          'How do isolates compare to OS threads?',
+        ]);
+      },
+    );
 
     test('caps long message context so large PDFs do not bloat prompt', () async {
       final hugeText = List<String>.filled(4000, 'A').join();
@@ -431,8 +444,9 @@ void main() {
       );
 
       // Disabled in settings -> skips LLM call completely.
-      settingsRepo.current =
-          AppSettings.defaults.copyWith(followUpsEnabled: false);
+      settingsRepo.current = AppSettings.defaults.copyWith(
+        followUpsEnabled: false,
+      );
       expect(
         await service.generateFollowUps(
           fallbackEndpoint: mainEndpoint,
@@ -444,8 +458,9 @@ void main() {
       expect(llm.calls, isEmpty);
 
       // Re-enabled, but LLM throws -> returns empty list cleanly.
-      settingsRepo.current =
-          AppSettings.defaults.copyWith(followUpsEnabled: true);
+      settingsRepo.current = AppSettings.defaults.copyWith(
+        followUpsEnabled: true,
+      );
       expect(
         await service.generateFollowUps(
           fallbackEndpoint: mainEndpoint,
@@ -474,9 +489,13 @@ void main() {
   group('PostGenerationServiceImpl - maybeUpdateMemory', () {
     test('skips LLM call when memoryEnabled is false', () async {
       memoryRepo.stored = '- Existing fact';
-      settingsRepo.current = AppSettings.defaults.copyWith(memoryEnabled: false);
+      settingsRepo.current = AppSettings.defaults.copyWith(
+        memoryEnabled: false,
+      );
 
-      final llm = _FakeLlmClient((_) async => '{"should_update": true, "memory": "- New"}');
+      final llm = _FakeLlmClient(
+        (_) async => '{"should_update": true, "memory": "- New"}',
+      );
       final service = PostGenerationServiceImpl(
         llmClient: llm,
         endpointRepository: endpointRepo,
@@ -524,103 +543,109 @@ void main() {
       expect(memoryRepo.stored, '- Name: Barry');
     });
 
-    test('writes updated memory with maxChars enforcement when should_update: true',
-        () async {
-      memoryRepo.stored = '- Name: Barry';
-      settingsRepo.current = AppSettings.defaults.copyWith(
-        memoryEnabled: true,
-        memoryMaxChars: 250,
-      );
+    test(
+      'writes updated memory with maxChars enforcement when should_update: true',
+      () async {
+        memoryRepo.stored = '- Name: Barry';
+        settingsRepo.current = AppSettings.defaults.copyWith(
+          memoryEnabled: true,
+          memoryMaxChars: 250,
+        );
 
-      final longMemory =
-          '- Name: Barry\n- Builds cross-platform Flutter apps on Linux\n'
-          '- ${List<String>.filled(240, 'x').join()}';
+        final longMemory =
+            '- Name: Barry\n- Builds cross-platform Flutter apps on Linux\n'
+            '- ${List<String>.filled(240, 'x').join()}';
 
-      final llm = _FakeLlmClient(
-        (_) async =>
-            '<think>Durable user profile info.</think>\n'
-            '```json\n'
-            '{"should_update": true, "memory": "${longMemory.replaceAll('\n', r'\n')}", "reason": "Added tech stack"}\n'
-            '```',
-      );
-      final service = PostGenerationServiceImpl(
-        llmClient: llm,
-        endpointRepository: endpointRepo,
-        settingsRepository: settingsRepo,
-        memoryRepository: memoryRepo,
-      );
+        final llm = _FakeLlmClient(
+          (_) async =>
+              '<think>Durable user profile info.</think>\n'
+              '```json\n'
+              '{"should_update": true, "memory": "${longMemory.replaceAll('\n', r'\n')}", "reason": "Added tech stack"}\n'
+              '```',
+        );
+        final service = PostGenerationServiceImpl(
+          llmClient: llm,
+          endpointRepository: endpointRepo,
+          settingsRepository: settingsRepo,
+          memoryRepository: memoryRepo,
+        );
 
-      final result = await service.maybeUpdateMemory(
-        fallbackEndpoint: mainEndpoint,
-        fallbackModelId: 'm1',
-        userPrompt: 'I build cross-platform Flutter apps on Linux.',
-        assistantResponse: 'Great stack!',
-      );
-
-      expect(result.updated, isTrue);
-      expect(result.reason, 'Added tech stack');
-      expect(memoryRepo.writeCount, 1);
-      expect(memoryRepo.lastMaxChars, 250);
-      expect(result.memory.length, lessThanOrEqualTo(250));
-      expect(result.memory, contains('Flutter apps on Linux'));
-      expect(memoryRepo.stored, result.memory);
-    });
-
-    test('does not write when candidate memory matches existing memory after normalization',
-        () async {
-      memoryRepo.stored = '- Name: Barry\n- Uses Arch Linux';
-      final llm = _FakeLlmClient(
-        (_) async =>
-            '{"should_update": true, "memory": "  - Name: Barry\\r\\n- Uses Arch Linux  ", "reason": "Same"}',
-      );
-      final service = PostGenerationServiceImpl(
-        llmClient: llm,
-        endpointRepository: endpointRepo,
-        settingsRepository: settingsRepo,
-        memoryRepository: memoryRepo,
-      );
-
-      final result = await service.maybeUpdateMemory(
-        fallbackEndpoint: mainEndpoint,
-        fallbackModelId: 'm1',
-        userPrompt: 'Still on Arch Linux.',
-        assistantResponse: 'Nice!',
-      );
-
-      expect(result.updated, isFalse);
-      expect(memoryRepo.writeCount, 0);
-    });
-
-    test('preserves existing memory cleanly on malformed JSON or empty candidate',
-        () async {
-      memoryRepo.stored = '- Important existing fact';
-      final responses = <String>[
-        'Sorry, I cannot output JSON right now.',
-        '{"should_update": true, "memory": "   "}',
-        '{"should_update": "yes", "memory": "- Corrupted"}',
-      ];
-      var idx = 0;
-      final llm = _FakeLlmClient((_) async => responses[idx++]);
-      final service = PostGenerationServiceImpl(
-        llmClient: llm,
-        endpointRepository: endpointRepo,
-        settingsRepository: settingsRepo,
-        memoryRepository: memoryRepo,
-      );
-
-      for (var i = 0; i < responses.length; i++) {
         final result = await service.maybeUpdateMemory(
           fallbackEndpoint: mainEndpoint,
           fallbackModelId: 'm1',
-          userPrompt: 'Some user message $i',
-          assistantResponse: 'Some answer $i',
+          userPrompt: 'I build cross-platform Flutter apps on Linux.',
+          assistantResponse: 'Great stack!',
         );
-        expect(result.updated, isFalse);
-        expect(result.memory, '- Important existing fact');
-      }
 
-      expect(memoryRepo.writeCount, 0);
-      expect(memoryRepo.stored, '- Important existing fact');
-    });
+        expect(result.updated, isTrue);
+        expect(result.reason, 'Added tech stack');
+        expect(memoryRepo.writeCount, 1);
+        expect(memoryRepo.lastMaxChars, 250);
+        expect(result.memory.length, lessThanOrEqualTo(250));
+        expect(result.memory, contains('Flutter apps on Linux'));
+        expect(memoryRepo.stored, result.memory);
+      },
+    );
+
+    test(
+      'does not write when candidate memory matches existing memory after normalization',
+      () async {
+        memoryRepo.stored = '- Name: Barry\n- Uses Arch Linux';
+        final llm = _FakeLlmClient(
+          (_) async =>
+              '{"should_update": true, "memory": "  - Name: Barry\\r\\n- Uses Arch Linux  ", "reason": "Same"}',
+        );
+        final service = PostGenerationServiceImpl(
+          llmClient: llm,
+          endpointRepository: endpointRepo,
+          settingsRepository: settingsRepo,
+          memoryRepository: memoryRepo,
+        );
+
+        final result = await service.maybeUpdateMemory(
+          fallbackEndpoint: mainEndpoint,
+          fallbackModelId: 'm1',
+          userPrompt: 'Still on Arch Linux.',
+          assistantResponse: 'Nice!',
+        );
+
+        expect(result.updated, isFalse);
+        expect(memoryRepo.writeCount, 0);
+      },
+    );
+
+    test(
+      'preserves existing memory cleanly on malformed JSON or empty candidate',
+      () async {
+        memoryRepo.stored = '- Important existing fact';
+        final responses = <String>[
+          'Sorry, I cannot output JSON right now.',
+          '{"should_update": true, "memory": "   "}',
+          '{"should_update": "yes", "memory": "- Corrupted"}',
+        ];
+        var idx = 0;
+        final llm = _FakeLlmClient((_) async => responses[idx++]);
+        final service = PostGenerationServiceImpl(
+          llmClient: llm,
+          endpointRepository: endpointRepo,
+          settingsRepository: settingsRepo,
+          memoryRepository: memoryRepo,
+        );
+
+        for (var i = 0; i < responses.length; i++) {
+          final result = await service.maybeUpdateMemory(
+            fallbackEndpoint: mainEndpoint,
+            fallbackModelId: 'm1',
+            userPrompt: 'Some user message $i',
+            assistantResponse: 'Some answer $i',
+          );
+          expect(result.updated, isFalse);
+          expect(result.memory, '- Important existing fact');
+        }
+
+        expect(memoryRepo.writeCount, 0);
+        expect(memoryRepo.stored, '- Important existing fact');
+      },
+    );
   });
 }

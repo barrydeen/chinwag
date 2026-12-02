@@ -150,7 +150,8 @@ class _MemoryEditorScreenState extends ConsumerState<MemoryEditorScreen> {
 
     final currentChars = _controller.text.length;
     final isOverCap = currentChars > maxChars;
-    final canClear = !_isSaving &&
+    final canClear =
+        !_isSaving &&
         (_controller.text.trim().isNotEmpty ||
             memoryState.content.trim().isNotEmpty);
 

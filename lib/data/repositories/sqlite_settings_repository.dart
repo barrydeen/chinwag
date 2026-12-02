@@ -36,11 +36,10 @@ class SqliteSettingsRepository implements SettingsRepository {
     await db.transaction((txn) async {
       final batch = txn.batch();
       for (final entry in entries.entries) {
-        batch.insert(
-          AppDatabase.tableAppSettings,
-          <String, Object?>{'key': entry.key, 'value': entry.value},
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
+        batch.insert(AppDatabase.tableAppSettings, <String, Object?>{
+          'key': entry.key,
+          'value': entry.value,
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
       }
       await batch.commit(noResult: true);
     });

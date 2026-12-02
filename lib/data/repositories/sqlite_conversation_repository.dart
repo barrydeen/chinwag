@@ -158,9 +158,7 @@ class SqliteConversationRepository implements ConversationRepository {
     final db = await _database.database;
     await db.update(
       AppDatabase.tableConversations,
-      <String, Object?>{
-        'updated_at': updatedAt.toUtc().millisecondsSinceEpoch,
-      },
+      <String, Object?>{'updated_at': updatedAt.toUtc().millisecondsSinceEpoch},
       where: 'id = ?',
       whereArgs: <Object?>[id],
     );
@@ -214,9 +212,7 @@ class SqliteConversationRepository implements ConversationRepository {
         .replaceAll('_', r'\_');
   }
 
-  static List<String> _extractAttachmentPaths(
-    List<Map<String, Object?>> rows,
-  ) {
+  static List<String> _extractAttachmentPaths(List<Map<String, Object?>> rows) {
     final seen = <String>{};
     final result = <String>[];
 

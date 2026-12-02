@@ -14,13 +14,11 @@ class AppDatabase {
     this._databaseName = defaultDatabaseName,
     bool? singleInstance,
   }) : _singleInstance =
-            singleInstance ?? (_databasePath != inMemoryDatabasePath);
+           singleInstance ?? (_databasePath != inMemoryDatabasePath);
 
   /// Creates an isolated in-memory database suitable for tests using
   /// `sqflite_common_ffi`.
-  factory AppDatabase.inMemory({
-    required DatabaseFactory databaseFactory,
-  }) {
+  factory AppDatabase.inMemory({required DatabaseFactory databaseFactory}) {
     return AppDatabase(
       databaseFactory: databaseFactory,
       databasePath: inMemoryDatabasePath,
@@ -212,7 +210,9 @@ class AppDatabase {
       final columns = await db.rawQuery(
         'PRAGMA table_info($tableConversations)',
       );
-      final hasFollowUps = columns.any((col) => col['name'] == 'follow_ups_json');
+      final hasFollowUps = columns.any(
+        (col) => col['name'] == 'follow_ups_json',
+      );
       if (!hasFollowUps) {
         await db.execute(
           'ALTER TABLE $tableConversations ADD COLUMN follow_ups_json TEXT',

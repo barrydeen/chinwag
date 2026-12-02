@@ -26,10 +26,10 @@ class ChatOrchestratorImpl implements ChatOrchestrator {
     Uuid? uuid,
     DateTime Function()? now,
     int Function()? monotonicNowMs,
-  })  : assert(maxToolRounds >= 0),
-        _uuid = uuid ?? const Uuid(),
-        _now = now ?? (() => DateTime.now().toUtc()),
-        _monotonicNowMs = monotonicNowMs ?? _defaultMonotonicClock();
+  }) : assert(maxToolRounds >= 0),
+       _uuid = uuid ?? const Uuid(),
+       _now = now ?? (() => DateTime.now().toUtc()),
+       _monotonicNowMs = monotonicNowMs ?? _defaultMonotonicClock();
 
   /// Maximum number of tool-execution rounds permitted in a single turn.
   final int maxToolRounds;
@@ -88,11 +88,13 @@ class ChatOrchestratorImpl implements ChatOrchestrator {
     required bool toolsEnabled,
     CancellationToken? cancelToken,
   }) async* {
-    final existingMessages =
-        await _messageRepository.listMessages(conversation.id);
+    final existingMessages = await _messageRepository.listMessages(
+      conversation.id,
+    );
     final history = List<ChatMessage>.of(existingMessages);
-    final hadUserMessages =
-        existingMessages.any((m) => m.role == MessageRole.user);
+    final hadUserMessages = existingMessages.any(
+      (m) => m.role == MessageRole.user,
+    );
 
     final userMessageId = _uuid.v4();
     final boundAttachments = List<ChatAttachment>.unmodifiable(
@@ -162,10 +164,12 @@ class ChatOrchestratorImpl implements ChatOrchestrator {
     required bool toolsEnabled,
     CancellationToken? cancelToken,
   }) async* {
-    final existingMessages =
-        await _messageRepository.listMessages(conversation.id);
-    final lastUserIndex =
-        existingMessages.lastIndexWhere((m) => m.role == MessageRole.user);
+    final existingMessages = await _messageRepository.listMessages(
+      conversation.id,
+    );
+    final lastUserIndex = existingMessages.lastIndexWhere(
+      (m) => m.role == MessageRole.user,
+    );
 
     if (lastUserIndex == -1) {
       yield LlmTurnUpdate(
@@ -250,8 +254,9 @@ class ChatOrchestratorImpl implements ChatOrchestrator {
 
       // On the final round (`round == maxToolRounds`), omit tools so the model
       // produces a final textual answer instead of continuing tool calls.
-      final roundTools =
-          round < maxToolRounds ? activeTools : const <ToolDefinition>[];
+      final roundTools = round < maxToolRounds
+          ? activeTools
+          : const <ToolDefinition>[];
 
       final thinkingParser = ThinkingStreamParser(nowMs: _monotonicNowMs);
       final speedTracker = TokenSpeedTracker(nowMs: _monotonicNowMs);
@@ -473,16 +478,17 @@ class ChatOrchestratorImpl implements ChatOrchestrator {
           role: MessageRole.assistant,
           content: contentText,
           thinkingContent: thinkingText.isEmpty ? null : thinkingText,
-          thinkingDurationMs:
-              thinkingText.isEmpty ? null : thinkingDurationMs,
+          thinkingDurationMs: thinkingText.isEmpty ? null : thinkingDurationMs,
           toolCalls: toolCalls,
           endpointId: endpoint.id,
           modelId: modelId,
-          completionTokens:
-              telemetry.completionTokens > 0 ? telemetry.completionTokens : null,
+          completionTokens: telemetry.completionTokens > 0
+              ? telemetry.completionTokens
+              : null,
           promptTokens: telemetry.promptTokens,
-          generationDurationMs:
-              telemetry.durationMs > 0 ? telemetry.durationMs : null,
+          generationDurationMs: telemetry.durationMs > 0
+              ? telemetry.durationMs
+              : null,
           tokensPerSecond: telemetry.tokensPerSecond > 0
               ? telemetry.tokensPerSecond
               : null,
@@ -648,13 +654,16 @@ class ChatOrchestratorImpl implements ChatOrchestrator {
       thinkingDurationMs: thinkingText.isEmpty ? null : thinkingDurationMs,
       endpointId: endpoint.id,
       modelId: modelId,
-      completionTokens:
-          telemetry.completionTokens > 0 ? telemetry.completionTokens : null,
+      completionTokens: telemetry.completionTokens > 0
+          ? telemetry.completionTokens
+          : null,
       promptTokens: telemetry.promptTokens,
-      generationDurationMs:
-          telemetry.durationMs > 0 ? telemetry.durationMs : null,
-      tokensPerSecond:
-          telemetry.tokensPerSecond > 0 ? telemetry.tokensPerSecond : null,
+      generationDurationMs: telemetry.durationMs > 0
+          ? telemetry.durationMs
+          : null,
+      tokensPerSecond: telemetry.tokensPerSecond > 0
+          ? telemetry.tokensPerSecond
+          : null,
       tokensEstimated: telemetry.isEstimated,
       status: MessageStatus.cancelled,
       createdAt: createdAt,
@@ -700,13 +709,16 @@ class ChatOrchestratorImpl implements ChatOrchestrator {
       thinkingDurationMs: thinkingText.isEmpty ? null : thinkingDurationMs,
       endpointId: endpoint.id,
       modelId: modelId,
-      completionTokens:
-          telemetry.completionTokens > 0 ? telemetry.completionTokens : null,
+      completionTokens: telemetry.completionTokens > 0
+          ? telemetry.completionTokens
+          : null,
       promptTokens: telemetry.promptTokens,
-      generationDurationMs:
-          telemetry.durationMs > 0 ? telemetry.durationMs : null,
-      tokensPerSecond:
-          telemetry.tokensPerSecond > 0 ? telemetry.tokensPerSecond : null,
+      generationDurationMs: telemetry.durationMs > 0
+          ? telemetry.durationMs
+          : null,
+      tokensPerSecond: telemetry.tokensPerSecond > 0
+          ? telemetry.tokensPerSecond
+          : null,
       tokensEstimated: telemetry.isEstimated,
       status: MessageStatus.error,
       errorMessage: errorMessage,

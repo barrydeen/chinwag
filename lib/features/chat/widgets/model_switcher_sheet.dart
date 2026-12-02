@@ -173,7 +173,7 @@ class ModelSwitcherSheet extends StatelessWidget {
                             ...models.map((model) {
                               final isSelected =
                                   selectedEndpointId == endpoint.id &&
-                                      selectedModelId == model.modelId;
+                                  selectedModelId == model.modelId;
                               return ListTile(
                                 dense: true,
                                 contentPadding: const EdgeInsets.symmetric(

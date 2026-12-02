@@ -140,9 +140,7 @@ class ChatAttachment {
     if (framesJson != null && framesJson.isNotEmpty) {
       final decoded = jsonDecode(framesJson);
       if (decoded is List) {
-        parsedFrames = List<String>.unmodifiable(
-          decoded.whereType<String>(),
-        );
+        parsedFrames = List<String>.unmodifiable(decoded.whereType<String>());
       }
     }
     return ChatAttachment(
@@ -201,21 +199,21 @@ class ChatAttachment {
 
   @override
   int get hashCode => Object.hash(
-        id,
-        messageId,
-        type,
-        fileName,
-        mimeType,
-        filePath,
-        fileSizeBytes,
-        thumbnailPath,
-        extractedText,
-        pageCount,
-        durationMs,
-        Object.hashAll(framePaths),
-        sendRawVideo,
-        width,
-        height,
-        createdAt,
-      );
+    id,
+    messageId,
+    type,
+    fileName,
+    mimeType,
+    filePath,
+    fileSizeBytes,
+    thumbnailPath,
+    extractedText,
+    pageCount,
+    durationMs,
+    Object.hashAll(framePaths),
+    sendRawVideo,
+    width,
+    height,
+    createdAt,
+  );
 }

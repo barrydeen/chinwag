@@ -15,7 +15,7 @@ class FileMemoryRepository implements MemoryRepository {
     Future<Directory> Function()? baseDirectoryProvider,
     this.fileName = 'memory.md',
   }) : _baseDirectoryProvider =
-            baseDirectoryProvider ?? getApplicationDocumentsDirectory;
+           baseDirectoryProvider ?? getApplicationDocumentsDirectory;
 
   final Future<Directory> Function() _baseDirectoryProvider;
   final String fileName;
@@ -52,11 +52,7 @@ class FileMemoryRepository implements MemoryRepository {
       '${file.path}.tmp.${DateTime.now().microsecondsSinceEpoch}',
     );
     try {
-      await tempFile.writeAsString(
-        normalized,
-        encoding: utf8,
-        flush: true,
-      );
+      await tempFile.writeAsString(normalized, encoding: utf8, flush: true);
       await tempFile.rename(file.path);
     } catch (_) {
       try {

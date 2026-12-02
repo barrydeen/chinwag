@@ -4,9 +4,8 @@ import '../../core/models/models.dart';
 /// Client-side `get_current_time` tool returning local ISO-8601 date/time,
 /// day of week, and timezone offset.
 class GetCurrentTimeTool implements AgentTool {
-  GetCurrentTimeTool({
-    DateTime Function()? nowProvider,
-  }) : _nowProvider = nowProvider ?? DateTime.now;
+  GetCurrentTimeTool({DateTime Function()? nowProvider})
+    : _nowProvider = nowProvider ?? DateTime.now;
 
   static const String toolName = 'get_current_time';
 

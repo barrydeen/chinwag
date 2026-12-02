@@ -104,8 +104,9 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
                 _AttachSheetOption(
                   icon: Icons.photo_library_outlined,
                   label: 'Photo Library',
-                  onTap: () => Navigator.of(sheetContext)
-                      .pop(_AttachmentChoice.photoLibrary),
+                  onTap: () => Navigator.of(
+                    sheetContext,
+                  ).pop(_AttachmentChoice.photoLibrary),
                 ),
                 _AttachSheetOption(
                   icon: Icons.photo_camera_outlined,
@@ -161,7 +162,8 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
   @override
   Widget build(BuildContext context) {
     final colors = context.chinwag;
-    final canSend = !widget.isProcessingAttachment &&
+    final canSend =
+        !widget.isProcessingAttachment &&
         (_hasText || widget.pendingAttachments.isNotEmpty);
 
     return SafeArea(
@@ -225,8 +227,7 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
                     ),
                     tooltip: 'Attach media or PDF',
                     visualDensity: VisualDensity.compact,
-                    onPressed:
-                        widget.isStreaming ? null : _openAttachmentSheet,
+                    onPressed: widget.isStreaming ? null : _openAttachmentSheet,
                   ),
                   IconButton(
                     key: const Key('web_search_toggle'),
@@ -314,12 +315,7 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
   }
 }
 
-enum _AttachmentChoice {
-  photoLibrary,
-  camera,
-  video,
-  pdf,
-}
+enum _AttachmentChoice { photoLibrary, camera, video, pdf }
 
 class _AttachSheetOption extends StatelessWidget {
   const _AttachSheetOption({
@@ -340,10 +336,7 @@ class _AttachSheetOption extends StatelessWidget {
       contentPadding: const EdgeInsets.symmetric(horizontal: 6),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       leading: Icon(icon, size: 20, color: colors.ink),
-      title: Text(
-        label,
-        style: TextStyle(fontSize: 14.5, color: colors.ink),
-      ),
+      title: Text(label, style: TextStyle(fontSize: 14.5, color: colors.ink)),
       onTap: onTap,
     );
   }

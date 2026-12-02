@@ -17,8 +17,8 @@ class PdfProcessor {
     DateTime Function()? nowProvider,
     this._maxPages = defaultMaxPages,
     this._maxChars = defaultMaxChars,
-  })  : _idGenerator = idGenerator ?? const Uuid().v4,
-        _nowProvider = nowProvider ?? _defaultUtcNow;
+  }) : _idGenerator = idGenerator ?? const Uuid().v4,
+       _nowProvider = nowProvider ?? _defaultUtcNow;
 
   static const int defaultMaxPages = 60;
   static const int defaultMaxChars = 60000;

@@ -78,9 +78,9 @@ class OpenAiLlmClient implements LlmClient {
     OpenAiPayloadBuilder? payloadBuilder,
     SseParser? sseParser,
     this._requestTimeout = const Duration(seconds: 60),
-  })  : _injectedClient = httpClient,
-        _payloadBuilder = payloadBuilder ?? const OpenAiPayloadBuilder(),
-        _sseParser = sseParser ?? const SseParser();
+  }) : _injectedClient = httpClient,
+       _payloadBuilder = payloadBuilder ?? const OpenAiPayloadBuilder(),
+       _sseParser = sseParser ?? const SseParser();
 
   final http.Client? _injectedClient;
   final EndpointRepository? _endpointRepository;
@@ -103,7 +103,8 @@ class OpenAiLlmClient implements LlmClient {
           .timeout(_requestTimeout);
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        final msg = _extractErrorMessage(response.body) ??
+        final msg =
+            _extractErrorMessage(response.body) ??
             'Server returned HTTP ${response.statusCode} while fetching models.';
         throw LlmException(
           msg,
@@ -224,8 +225,9 @@ class OpenAiLlmClient implements LlmClient {
 
     unawaited(() async {
       try {
-        final streamedResponse =
-            await client.send(request).timeout(_requestTimeout);
+        final streamedResponse = await client
+            .send(request)
+            .timeout(_requestTimeout);
 
         if (cancelToken?.isCancelled ?? false) {
           unawaited(streamedResponse.stream.drain<void>().catchError((_) {}));
@@ -269,7 +271,8 @@ class OpenAiLlmClient implements LlmClient {
         final rawBody = utf8.decode(bytes.takeBytes(), allowMalformed: true);
         if (streamedResponse.statusCode < 200 ||
             streamedResponse.statusCode >= 300) {
-          final msg = _extractErrorMessage(rawBody) ??
+          final msg =
+              _extractErrorMessage(rawBody) ??
               'Server returned HTTP ${streamedResponse.statusCode}.';
           throw LlmException(
             msg,
@@ -464,7 +467,8 @@ class OpenAiLlmClient implements LlmClient {
           sentTools: tools.isNotEmpty,
         );
 
-        final shouldRetryWithoutStreamOptions = !isToolsError &&
+        final shouldRetryWithoutStreamOptions =
+            !isToolsError &&
             attemptIncludeUsage &&
             _isStreamOptionsRejection(
               statusCode: response.statusCode,
@@ -516,7 +520,8 @@ class OpenAiLlmClient implements LlmClient {
             statusCode: response.statusCode,
             responseBody: errorBody,
             isUnsupportedTools: isToolsError,
-            isUnsupportedStreamOptions: !isToolsError &&
+            isUnsupportedStreamOptions:
+                !isToolsError &&
                 attemptIncludeUsage &&
                 _mentionsStreamOptions(errorBody),
           );
@@ -525,8 +530,8 @@ class OpenAiLlmClient implements LlmClient {
 
       // Some OpenAI-compatible proxies ignore `stream: true` and return plain
       // JSON (`application/json`). Handle both SSE and plain JSON cleanly.
-      final contentType =
-          (response.headers['content-type'] ?? '').toLowerCase();
+      final contentType = (response.headers['content-type'] ?? '')
+          .toLowerCase();
       if (contentType.contains('application/json') &&
           !contentType.contains('event-stream')) {
         final rawBody = await response.stream.bytesToString();
@@ -610,10 +615,7 @@ class OpenAiLlmClient implements LlmClient {
           const LlmException('Request cancelled.', isCancelled: true),
         );
       } else {
-        _emitErrorAndClose(
-          controller,
-          LlmException('Network error: $error'),
-        );
+        _emitErrorAndClose(controller, LlmException('Network error: $error'));
       }
     } finally {
       cancelToken?.removeListener(onCancel);
@@ -809,8 +811,9 @@ class OpenAiLlmClient implements LlmClient {
     final promptRaw = usageMap['prompt_tokens'];
     final completionRaw = usageMap['completion_tokens'];
     final promptTokens = promptRaw is num ? promptRaw.toInt() : null;
-    final completionTokens =
-        completionRaw is num ? completionRaw.toInt() : null;
+    final completionTokens = completionRaw is num
+        ? completionRaw.toInt()
+        : null;
 
     if (promptTokens != null || completionTokens != null) {
       if (!controller.isClosed) {
@@ -910,7 +913,8 @@ class OpenAiLlmClient implements LlmClient {
     return <String, String>{
       'Accept': accept,
       'Content-Type': ?contentType,
-      if (endpoint.hasApiKey) 'Authorization': 'Bearer ${endpoint.apiKey!.trim()}',
+      if (endpoint.hasApiKey)
+        'Authorization': 'Bearer ${endpoint.apiKey!.trim()}',
     };
   }
 

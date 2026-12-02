@@ -42,10 +42,7 @@ class FollowUpSuggestions extends StatelessWidget {
             const SizedBox(width: 8),
             Text(
               'Suggesting follow-ups…',
-              style: TextStyle(
-                fontSize: 12,
-                color: colors.inkMuted,
-              ),
+              style: TextStyle(fontSize: 12, color: colors.inkMuted),
             ),
           ],
         ),

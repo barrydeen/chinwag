@@ -74,10 +74,7 @@ final class ToolCallDeltaEvent extends LlmStreamEvent {
 /// Usage metadata returned by the server (e.g. via `stream_options.include_usage`).
 @immutable
 final class UsageEvent extends LlmStreamEvent {
-  const UsageEvent({
-    this.promptTokens,
-    this.completionTokens,
-  });
+  const UsageEvent({this.promptTokens, this.completionTokens});
 
   final int? promptTokens;
   final int? completionTokens;
@@ -160,12 +157,12 @@ class TokenTelemetry {
 
   @override
   int get hashCode => Object.hash(
-        completionTokens,
-        promptTokens,
-        durationMs,
-        tokensPerSecond,
-        isEstimated,
-      );
+    completionTokens,
+    promptTokens,
+    durationMs,
+    tokensPerSecond,
+    isEstimated,
+  );
 }
 
 /// OpenAI function-tool definition exposed to the LLM.
@@ -208,22 +205,14 @@ class ToolDefinition {
 /// A web citation or search result source returned by a tool.
 @immutable
 class ToolSource {
-  const ToolSource({
-    required this.title,
-    required this.url,
-    this.snippet = '',
-  });
+  const ToolSource({required this.title, required this.url, this.snippet = ''});
 
   final String title;
   final String url;
   final String snippet;
 
   Map<String, Object?> toJson() {
-    return <String, Object?>{
-      'title': title,
-      'url': url,
-      'snippet': snippet,
-    };
+    return <String, Object?>{'title': title, 'url': url, 'snippet': snippet};
   }
 
   factory ToolSource.fromJson(Map<String, dynamic> json) {
@@ -285,13 +274,13 @@ class ToolExecutionResult {
 
   @override
   int get hashCode => Object.hash(
-        toolCallId,
-        toolName,
-        outputText,
-        displaySummary,
-        Object.hashAll(sources),
-        isError,
-      );
+    toolCallId,
+    toolName,
+    outputText,
+    displaySummary,
+    Object.hashAll(sources),
+    isError,
+  );
 }
 
 /// Live UI representation of a tool call running or completed during a turn.
@@ -357,15 +346,15 @@ class ToolCallStatus {
 
   @override
   int get hashCode => Object.hash(
-        id,
-        name,
-        argumentsJson,
-        isRunning,
-        summary,
-        outputText,
-        Object.hashAll(sources),
-        isError,
-      );
+    id,
+    name,
+    argumentsJson,
+    isRunning,
+    summary,
+    outputText,
+    Object.hashAll(sources),
+    isError,
+  );
 }
 
 /// High-level streaming snapshot emitted by `ChatOrchestrator` for the active turn.

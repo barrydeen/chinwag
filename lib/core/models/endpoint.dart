@@ -84,8 +84,7 @@ class EndpointConfig {
       'supports_stream_options': supportsStreamOptions == null
           ? null
           : (supportsStreamOptions! ? 1 : 0),
-      'supports_tools':
-          supportsTools == null ? null : (supportsTools! ? 1 : 0),
+      'supports_tools': supportsTools == null ? null : (supportsTools! ? 1 : 0),
       'created_at': createdAt.toUtc().millisecondsSinceEpoch,
       'updated_at': updatedAt.toUtc().millisecondsSinceEpoch,
     };
@@ -100,8 +99,7 @@ class EndpointConfig {
       baseUrl: map['base_url']! as String,
       apiKey: map['api_key'] as String?,
       isDefault: (map['is_default'] as int? ?? 0) != 0,
-      supportsStreamOptions:
-          streamOptRaw == null ? null : streamOptRaw != 0,
+      supportsStreamOptions: streamOptRaw == null ? null : streamOptRaw != 0,
       supportsTools: toolsRaw == null ? null : toolsRaw != 0,
       createdAt: DateTime.fromMillisecondsSinceEpoch(
         map['created_at']! as int,
@@ -131,14 +129,14 @@ class EndpointConfig {
 
   @override
   int get hashCode => Object.hash(
-        id,
-        name,
-        baseUrl,
-        apiKey,
-        isDefault,
-        supportsStreamOptions,
-        supportsTools,
-        createdAt,
-        updatedAt,
-      );
+    id,
+    name,
+    baseUrl,
+    apiKey,
+    isDefault,
+    supportsStreamOptions,
+    supportsTools,
+    createdAt,
+    updatedAt,
+  );
 }

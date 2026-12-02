@@ -47,42 +47,44 @@ class _FakeStopwatch implements Stopwatch {
 
 void main() {
   group('TokenSpeedTracker', () {
-    test('excludes TTFT and avoids early live spikes before minLiveWindowMs',
-        () {
-      var nowMs = 5000; // Simulate 5s TTFT before first token arrives.
-      final tracker = TokenSpeedTracker(
-        nowMs: () => nowMs,
-        minLiveWindowMs: 200,
-      );
+    test(
+      'excludes TTFT and avoids early live spikes before minLiveWindowMs',
+      () {
+        var nowMs = 5000; // Simulate 5s TTFT before first token arrives.
+        final tracker = TokenSpeedTracker(
+          nowMs: () => nowMs,
+          minLiveWindowMs: 200,
+        );
 
-      expect(tracker.hasStarted, isFalse);
-      expect(tracker.snapshot().tokensPerSecond, 0.0);
+        expect(tracker.hasStarted, isFalse);
+        expect(tracker.snapshot().tokensPerSecond, 0.0);
 
-      // Empty text does not start timing.
-      tracker.recordText('');
-      expect(tracker.hasStarted, isFalse);
+        // Empty text does not start timing.
+        tracker.recordText('');
+        expect(tracker.hasStarted, isFalse);
 
-      // First token arrives at t = 5000ms (8 chars -> 2 estimated tokens).
-      tracker.recordText('12345678');
-      expect(tracker.hasStarted, isTrue);
+        // First token arrives at t = 5000ms (8 chars -> 2 estimated tokens).
+        tracker.recordText('12345678');
+        expect(tracker.hasStarted, isTrue);
 
-      // 50ms later: still below 200ms min window -> no wild spike!
-      nowMs = 5050;
-      final early = tracker.snapshot();
-      expect(early.completionTokens, 2);
-      expect(early.durationMs, 50);
-      expect(early.tokensPerSecond, 0.0);
-      expect(early.isEstimated, isTrue);
+        // 50ms later: still below 200ms min window -> no wild spike!
+        nowMs = 5050;
+        final early = tracker.snapshot();
+        expect(early.completionTokens, 2);
+        expect(early.durationMs, 50);
+        expect(early.tokensPerSecond, 0.0);
+        expect(early.isEstimated, isTrue);
 
-      // 500ms after first token, total 80 chars -> 20 tokens -> 40.0 tok/s.
-      tracker.recordText('a' * 72);
-      nowMs = 5500;
-      final mid = tracker.snapshot();
-      expect(mid.completionTokens, 20);
-      expect(mid.durationMs, 500);
-      expect(mid.tokensPerSecond, closeTo(40.0, 0.001));
-      expect(mid.isEstimated, isTrue);
-    });
+        // 500ms after first token, total 80 chars -> 20 tokens -> 40.0 tok/s.
+        tracker.recordText('a' * 72);
+        nowMs = 5500;
+        final mid = tracker.snapshot();
+        expect(mid.completionTokens, 20);
+        expect(mid.durationMs, 500);
+        expect(mid.tokensPerSecond, closeTo(40.0, 0.001));
+        expect(mid.isEstimated, isTrue);
+      },
+    );
 
     test('reconciles to exact server usage counts when provided', () {
       var nowMs = 1000;
@@ -120,22 +122,24 @@ void main() {
       expect(finalized.isEstimated, isTrue);
     });
 
-    test('computes final tok/s for fast responses shorter than minLiveWindowMs',
-        () {
-      var nowMs = 100;
-      final tracker = TokenSpeedTracker(
-        nowMs: () => nowMs,
-        minLiveWindowMs: 200,
-      );
+    test(
+      'computes final tok/s for fast responses shorter than minLiveWindowMs',
+      () {
+        var nowMs = 100;
+        final tracker = TokenSpeedTracker(
+          nowMs: () => nowMs,
+          minLiveWindowMs: 200,
+        );
 
-      tracker.recordText('a' * 40); // 10 estimated tokens
-      nowMs = 150; // 50ms total
-      expect(tracker.snapshot().tokensPerSecond, 0.0);
+        tracker.recordText('a' * 40); // 10 estimated tokens
+        nowMs = 150; // 50ms total
+        expect(tracker.snapshot().tokensPerSecond, 0.0);
 
-      final finalized = tracker.finalize();
-      expect(finalized.durationMs, 50);
-      expect(finalized.tokensPerSecond, closeTo(200.0, 0.001));
-    });
+        final finalized = tracker.finalize();
+        expect(finalized.durationMs, 50);
+        expect(finalized.tokensPerSecond, closeTo(200.0, 0.001));
+      },
+    );
 
     test('supports injectable Stopwatch and reset()', () {
       final sw = _FakeStopwatch();

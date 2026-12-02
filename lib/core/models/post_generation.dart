@@ -32,10 +32,7 @@ class MemoryUpdateResult {
 /// suggestions, and user memory updates).
 @immutable
 class AuxModelTarget {
-  const AuxModelTarget({
-    required this.endpoint,
-    required this.modelId,
-  });
+  const AuxModelTarget({required this.endpoint, required this.modelId});
 
   final EndpointConfig endpoint;
   final String modelId;

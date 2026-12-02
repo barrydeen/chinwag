@@ -93,10 +93,14 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
               children: <Widget>[
                 ListTile(
                   dense: true,
-                  leading: Icon(Icons.edit_outlined, size: 20, color: colors.ink),
+                  leading: Icon(
+                    Icons.edit_outlined,
+                    size: 20,
+                    color: colors.ink,
+                  ),
                   title: const Text('Rename'),
-                  onTap: () => Navigator.of(sheetContext)
-                      .pop(_DrawerChatAction.rename),
+                  onTap: () =>
+                      Navigator.of(sheetContext).pop(_DrawerChatAction.rename),
                 ),
                 ListTile(
                   dense: true,
@@ -105,12 +109,9 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
                     size: 20,
                     color: colors.danger,
                   ),
-                  title: Text(
-                    'Delete',
-                    style: TextStyle(color: colors.danger),
-                  ),
-                  onTap: () => Navigator.of(sheetContext)
-                      .pop(_DrawerChatAction.delete),
+                  title: Text('Delete', style: TextStyle(color: colors.danger)),
+                  onTap: () =>
+                      Navigator.of(sheetContext).pop(_DrawerChatAction.delete),
                 ),
               ],
             ),
@@ -132,8 +133,11 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
   Widget build(BuildContext context) {
     final colors = context.chinwag;
     final conversationsAsync = ref.watch(conversationsProvider);
-    final activeConversationId =
-        ref.watch(activeChatProvider).valueOrNull?.conversation?.id;
+    final activeConversationId = ref
+        .watch(activeChatProvider)
+        .valueOrNull
+        ?.conversation
+        ?.id;
     final query = ref.watch(conversationSearchQueryProvider);
 
     return Drawer(
@@ -215,10 +219,12 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
                             onPressed: () {
                               _searchController.clear();
                               ref
-                                  .read(
-                                    conversationSearchQueryProvider.notifier,
-                                  )
-                                  .state = '';
+                                      .read(
+                                        conversationSearchQueryProvider
+                                            .notifier,
+                                      )
+                                      .state =
+                                  '';
                             },
                           )
                         : null,
@@ -322,18 +328,18 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
                               },
                               itemBuilder: (menuContext) =>
                                   <PopupMenuEntry<_DrawerChatAction>>[
-                                const PopupMenuItem<_DrawerChatAction>(
-                                  value: _DrawerChatAction.rename,
-                                  child: Text('Rename'),
-                                ),
-                                PopupMenuItem<_DrawerChatAction>(
-                                  value: _DrawerChatAction.delete,
-                                  child: Text(
-                                    'Delete',
-                                    style: TextStyle(color: colors.danger),
-                                  ),
-                                ),
-                              ],
+                                    const PopupMenuItem<_DrawerChatAction>(
+                                      value: _DrawerChatAction.rename,
+                                      child: Text('Rename'),
+                                    ),
+                                    PopupMenuItem<_DrawerChatAction>(
+                                      value: _DrawerChatAction.delete,
+                                      child: Text(
+                                        'Delete',
+                                        style: TextStyle(color: colors.danger),
+                                      ),
+                                    ),
+                                  ],
                             ),
                             onTap: () {
                               Navigator.of(context).pop();
@@ -377,7 +383,4 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
   }
 }
 
-enum _DrawerChatAction {
-  rename,
-  delete,
-}
+enum _DrawerChatAction { rename, delete }

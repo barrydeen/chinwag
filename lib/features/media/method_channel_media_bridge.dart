@@ -16,9 +16,8 @@ class MediaProcessingException implements Exception {
 /// Flutter [MethodChannel] implementation of [NativeMediaBridge] communicating
 /// with Android's `MediaBridge.kt` on channel `'app.media_bridge'`.
 class MethodChannelMediaBridge implements NativeMediaBridge {
-  MethodChannelMediaBridge({
-    MethodChannel? channel,
-  }) : _channel = channel ?? const MethodChannel(NativeMediaBridge.channelName);
+  MethodChannelMediaBridge({MethodChannel? channel})
+    : _channel = channel ?? const MethodChannel(NativeMediaBridge.channelName);
 
   final MethodChannel _channel;
 

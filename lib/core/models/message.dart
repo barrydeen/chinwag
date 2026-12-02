@@ -70,10 +70,7 @@ class ToolCallRecord {
     return <String, Object?>{
       'id': id,
       'type': 'function',
-      'function': <String, Object?>{
-        'name': name,
-        'arguments': argumentsJson,
-      },
+      'function': <String, Object?>{'name': name, 'arguments': argumentsJson},
     };
   }
 
@@ -256,9 +253,9 @@ class ChatMessage {
       final decoded = jsonDecode(toolCallsJson);
       if (decoded is List) {
         parsedToolCalls = List<ToolCallRecord>.unmodifiable(
-          decoded
-              .whereType<Map<String, dynamic>>()
-              .map(ToolCallRecord.fromJson),
+          decoded.whereType<Map<String, dynamic>>().map(
+            ToolCallRecord.fromJson,
+          ),
         );
       }
     }
@@ -320,25 +317,25 @@ class ChatMessage {
 
   @override
   int get hashCode => Object.hashAll(<Object?>[
-        id,
-        conversationId,
-        role,
-        content,
-        thinkingContent,
-        thinkingDurationMs,
-        Object.hashAll(toolCalls),
-        toolCallId,
-        toolName,
-        endpointId,
-        modelId,
-        completionTokens,
-        promptTokens,
-        generationDurationMs,
-        tokensPerSecond,
-        tokensEstimated,
-        status,
-        errorMessage,
-        createdAt,
-        Object.hashAll(attachments),
-      ]);
+    id,
+    conversationId,
+    role,
+    content,
+    thinkingContent,
+    thinkingDurationMs,
+    Object.hashAll(toolCalls),
+    toolCallId,
+    toolName,
+    endpointId,
+    modelId,
+    completionTokens,
+    promptTokens,
+    generationDurationMs,
+    tokensPerSecond,
+    tokensEstimated,
+    status,
+    errorMessage,
+    createdAt,
+    Object.hashAll(attachments),
+  ]);
 }

@@ -12,10 +12,10 @@ class WebSearchTool implements AgentTool {
     WebSearchService? duckDuckGoClient,
     WebSearchService? searxngClient,
     http.Client? httpClient,
-  })  : _duckDuckGoClient =
-            duckDuckGoClient ?? DuckDuckGoSearchClient(httpClient: httpClient),
-        _searxngClient =
-            searxngClient ?? SearxngSearchClient(httpClient: httpClient);
+  }) : _duckDuckGoClient =
+           duckDuckGoClient ?? DuckDuckGoSearchClient(httpClient: httpClient),
+       _searxngClient =
+           searxngClient ?? SearxngSearchClient(httpClient: httpClient);
 
   static const String toolName = 'web_search';
 
@@ -78,10 +78,7 @@ class WebSearchTool implements AgentTool {
               maxResults: maxResults,
               searxngBaseUrl: searxngUrl,
             )
-          : await _duckDuckGoClient.search(
-              query,
-              maxResults: maxResults,
-            );
+          : await _duckDuckGoClient.search(query, maxResults: maxResults);
 
       if (results.isEmpty) {
         return ToolExecutionResult(
@@ -93,8 +90,7 @@ class WebSearchTool implements AgentTool {
         );
       }
 
-      final buffer = StringBuffer()
-        ..writeln('Search results for "$query":');
+      final buffer = StringBuffer()..writeln('Search results for "$query":');
       for (var i = 0; i < results.length; i++) {
         final source = results[i];
         buffer
@@ -106,7 +102,9 @@ class WebSearchTool implements AgentTool {
         }
       }
 
-      final countLabel = results.length == 1 ? '1 result' : '${results.length} results';
+      final countLabel = results.length == 1
+          ? '1 result'
+          : '${results.length} results';
       return ToolExecutionResult(
         toolCallId: toolCallId,
         toolName: toolName,

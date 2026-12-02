@@ -79,10 +79,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         selectedEndpointId: chatState.selectedEndpointId,
         selectedModelId: chatState.selectedModelId,
         onSelect: (endpointId, modelId) {
-          ref.read(activeChatProvider.notifier).selectModel(
-                endpointId,
-                modelId,
-              );
+          ref
+              .read(activeChatProvider.notifier)
+              .selectModel(endpointId, modelId);
         },
         onManageEndpoints: _openSettings,
         onEditEndpoint: (endpoint) => _openEndpointEditor(endpoint: endpoint),
@@ -112,14 +111,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final endpointsState = endpointsAsync.valueOrNull ?? const EndpointsState();
     final chatState = chatAsync.valueOrNull ?? const ActiveChatState();
 
-    final activeEndpoint =
-        endpointsState.endpointById(chatState.selectedEndpointId);
+    final activeEndpoint = endpointsState.endpointById(
+      chatState.selectedEndpointId,
+    );
     final activeModelEntry = endpointsState.findModel(
       chatState.selectedEndpointId,
       chatState.selectedModelId,
     );
 
-    final modelDisplayLabel = activeModelEntry?.displayName ??
+    final modelDisplayLabel =
+        activeModelEntry?.displayName ??
         chatState.selectedModelId ??
         (endpointsState.endpoints.isEmpty ? 'No endpoint' : 'Select model');
     final endpointSubtitle = activeEndpoint?.name;
@@ -128,7 +129,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       chatState: chatState,
       endpointsState: endpointsState,
     );
-    final showFollowUps = !chatState.isStreaming &&
+    final showFollowUps =
+        !chatState.isStreaming &&
         renderedItems.isNotEmpty &&
         renderedItems.last.role == MessageRole.assistant &&
         (chatState.followUpSuggestions.isNotEmpty ||
@@ -187,8 +189,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 ? _EmptyChatCanvas(
                     endpointsState: endpointsState,
                     activeEndpoint: activeEndpoint,
-                    activeModelLabel:
-                        chatState.selectedModelId != null ? modelDisplayLabel : null,
+                    activeModelLabel: chatState.selectedModelId != null
+                        ? modelDisplayLabel
+                        : null,
                     onAddEndpoint: () => _openEndpointEditor(),
                     onEditEndpoint: (ep) => _openEndpointEditor(endpoint: ep),
                   )
@@ -207,7 +210,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         );
                       }
                       final item = renderedItems[index];
-                      final isLastAssistant = !chatState.isStreaming &&
+                      final isLastAssistant =
+                          !chatState.isStreaming &&
                           index == renderedItems.length - 1 &&
                           item.role == MessageRole.assistant &&
                           item.showFooter;
@@ -229,8 +233,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         errorMessage: item.errorMessage,
                         onRegenerate: isLastAssistant
                             ? () => ref
-                                .read(activeChatProvider.notifier)
-                                .regenerateLastResponse()
+                                  .read(activeChatProvider.notifier)
+                                  .regenerateLastResponse()
                             : null,
                       );
                     },
@@ -344,7 +348,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         );
       }).toList();
 
-      final isIntermediateAssistant = msg.role == MessageRole.assistant &&
+      final isIntermediateAssistant =
+          msg.role == MessageRole.assistant &&
           _isIntermediateAssistantMessage(
             messages: messages,
             index: i,
@@ -385,7 +390,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
       if (!isWaitingOnPersistedTools) {
         final lastMsg = messages.isNotEmpty ? messages.last : null;
-        final isStalePostToolSnapshot = lastMsg != null &&
+        final isStalePostToolSnapshot =
+            lastMsg != null &&
             lastMsg.role == MessageRole.tool &&
             !live.isThinking &&
             unpersistedLiveTools.isEmpty &&
@@ -416,7 +422,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             chatState.selectedEndpointId,
             chatState.selectedModelId,
           );
-          final hasLiveGeneration = live.isThinking ||
+          final hasLiveGeneration =
+              live.isThinking ||
               live.thinkingText.trim().isNotEmpty ||
               live.contentText.trim().isNotEmpty;
           final showLiveFooter =
@@ -435,8 +442,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   : null,
               tokensPerSecond:
                   showLiveFooter && live.telemetry.tokensPerSecond > 0
-                      ? live.telemetry.tokensPerSecond
-                      : null,
+                  ? live.telemetry.tokensPerSecond
+                  : null,
               tokensEstimated: live.telemetry.isEstimated,
               isStreaming: true,
               showFooter: showLiveFooter,
@@ -672,10 +679,7 @@ class _EmptyChatCanvas extends StatelessWidget {
               Text(
                 'Connect an OpenAI-compatible endpoint to begin.',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  color: colors.inkSecondary,
-                ),
+                style: TextStyle(fontSize: 13.5, color: colors.inkSecondary),
               ),
               const SizedBox(height: 18),
               OutlinedButton.icon(
@@ -689,10 +693,7 @@ class _EmptyChatCanvas extends StatelessWidget {
               Text(
                 'Add or fetch models for ${activeEndpoint!.name}.',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  color: colors.inkSecondary,
-                ),
+                style: TextStyle(fontSize: 13.5, color: colors.inkSecondary),
               ),
               const SizedBox(height: 18),
               OutlinedButton.icon(

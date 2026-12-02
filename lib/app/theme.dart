@@ -168,16 +168,8 @@ abstract final class ChinwagTheme {
         letterSpacing: 0.0,
         color: colors.inkSecondary,
       ),
-      bodyLarge: TextStyle(
-        fontSize: 15.5,
-        height: 1.55,
-        color: colors.ink,
-      ),
-      bodyMedium: TextStyle(
-        fontSize: 14.5,
-        height: 1.5,
-        color: colors.ink,
-      ),
+      bodyLarge: TextStyle(fontSize: 15.5, height: 1.55, color: colors.ink),
+      bodyMedium: TextStyle(fontSize: 14.5, height: 1.5, color: colors.ink),
       bodySmall: TextStyle(
         fontSize: 12.5,
         height: 1.4,
@@ -215,9 +207,7 @@ abstract final class ChinwagTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: true,
-        shape: Border(
-          bottom: BorderSide(color: colors.hairline, width: 0.75),
-        ),
+        shape: Border(bottom: BorderSide(color: colors.hairline, width: 0.75)),
       ),
       drawerTheme: DrawerThemeData(
         backgroundColor: colors.surface,
@@ -279,10 +269,7 @@ abstract final class ChinwagTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
-          textStyle: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-          ),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -293,19 +280,13 @@ abstract final class ChinwagTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
-          textStyle: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-          ),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: colors.ink,
-          textStyle: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-          ),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
         ),
       ),
       switchTheme: SwitchThemeData(

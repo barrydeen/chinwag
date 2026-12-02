@@ -79,9 +79,6 @@ List<Override> createAppOverrides({
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(
-    ProviderScope(
-      overrides: createAppOverrides(),
-      child: const ChinwagApp(),
-    ),
+    ProviderScope(overrides: createAppOverrides(), child: const ChinwagApp()),
   );
 }

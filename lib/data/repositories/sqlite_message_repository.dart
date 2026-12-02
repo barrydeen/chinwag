@@ -45,14 +45,16 @@ class SqliteMessageRepository implements MessageRepository {
           .add(attachment);
     }
 
-    return messageRows.map((row) {
-      final messageId = row['id']! as String;
-      return ChatMessage.fromMap(
-        row,
-        attachments:
-            attachmentsByMessageId[messageId] ?? const <ChatAttachment>[],
-      );
-    }).toList(growable: false);
+    return messageRows
+        .map((row) {
+          final messageId = row['id']! as String;
+          return ChatMessage.fromMap(
+            row,
+            attachments:
+                attachmentsByMessageId[messageId] ?? const <ChatAttachment>[],
+          );
+        })
+        .toList(growable: false);
   }
 
   @override

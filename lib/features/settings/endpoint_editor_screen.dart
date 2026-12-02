@@ -10,10 +10,7 @@ const Uuid _uuid = Uuid();
 
 /// Editor screen for creating or modifying an OpenAI-compatible endpoint and its models.
 class EndpointEditorScreen extends ConsumerStatefulWidget {
-  const EndpointEditorScreen({
-    super.key,
-    this.endpoint,
-  });
+  const EndpointEditorScreen({super.key, this.endpoint});
 
   final EndpointConfig? endpoint;
 
@@ -119,7 +116,9 @@ class _EndpointEditorScreenState extends ConsumerState<EndpointEditorScreen> {
         _discoveredModelIds = ids;
         _selectedDiscoveredIds
           ..clear()
-          ..addAll(ids.where((id) => existingIds.isEmpty || existingIds.contains(id)));
+          ..addAll(
+            ids.where((id) => existingIds.isEmpty || existingIds.contains(id)),
+          );
         if (_selectedDiscoveredIds.isEmpty) {
           _selectedDiscoveredIds.addAll(ids);
         }
@@ -225,7 +224,9 @@ class _EndpointEditorScreenState extends ConsumerState<EndpointEditorScreen> {
     setState(() => _isSaving = true);
     try {
       final draft = _buildDraftEndpoint();
-      await ref.read(endpointsStateProvider.notifier).saveEndpointWithModels(
+      await ref
+          .read(endpointsStateProvider.notifier)
+          .saveEndpointWithModels(
             endpoint: draft,
             models: List<ModelEntry>.unmodifiable(_configuredModels),
             deletedModelIds: _deletedManualIds.toList(),
@@ -267,9 +268,7 @@ class _EndpointEditorScreenState extends ConsumerState<EndpointEditorScreen> {
       },
     );
     if (confirmed != true || !mounted) return;
-    await ref
-        .read(endpointsStateProvider.notifier)
-        .deleteEndpoint(_endpointId);
+    await ref.read(endpointsStateProvider.notifier).deleteEndpoint(_endpointId);
     if (!mounted) return;
     Navigator.of(context).pop(true);
   }
@@ -329,7 +328,8 @@ class _EndpointEditorScreenState extends ConsumerState<EndpointEditorScreen> {
               autocorrect: false,
               decoration: const InputDecoration(
                 hintText: 'http://192.168.1.x:11434/v1',
-                helperText: 'e.g. http://192.168.1.x:11434/v1 or https://api.openai.com/v1',
+                helperText:
+                    'e.g. http://192.168.1.x:11434/v1 or https://api.openai.com/v1',
               ),
               validator: (value) {
                 final trimmed = value?.trim() ?? '';
@@ -521,12 +521,14 @@ class _EndpointEditorScreenState extends ConsumerState<EndpointEditorScreen> {
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: Column(
-                  children: List<Widget>.generate(_configuredModels.length,
-                      (index) {
+                  children: List<Widget>.generate(_configuredModels.length, (
+                    index,
+                  ) {
                     final model = _configuredModels[index];
                     return Column(
                       children: <Widget>[
-                        if (index > 0) Divider(height: 1, color: colors.hairline),
+                        if (index > 0)
+                          Divider(height: 1, color: colors.hairline),
                         ListTile(
                           dense: true,
                           title: Text(

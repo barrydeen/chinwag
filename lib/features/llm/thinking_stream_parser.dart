@@ -11,10 +11,8 @@ import '../../core/models/models.dart';
 ///    inside `delta.content`, including when opening or closing tags are split
 ///    across arbitrary chunk boundaries (even 1 character at a time).
 class ThinkingStreamParser {
-  ThinkingStreamParser({
-    int Function()? nowMs,
-    Stopwatch? stopwatch,
-  }) : _nowMs = _buildClock(nowMs: nowMs, stopwatch: stopwatch);
+  ThinkingStreamParser({int Function()? nowMs, Stopwatch? stopwatch})
+    : _nowMs = _buildClock(nowMs: nowMs, stopwatch: stopwatch);
 
   static const List<_TagPair> _tagPairs = <_TagPair>[
     _TagPair(open: '<think>', close: '</think>'),

@@ -12,8 +12,8 @@ class SearxngSearchClient implements WebSearchService {
   SearxngSearchClient({
     http.Client? httpClient,
     this._timeout = const Duration(seconds: 12),
-  })  : _client = httpClient ?? http.Client(),
-        _ownsClient = httpClient == null;
+  }) : _client = httpClient ?? http.Client(),
+       _ownsClient = httpClient == null;
 
   final http.Client _client;
   final bool _ownsClient;
@@ -39,13 +39,15 @@ class SearxngSearchClient implements WebSearchService {
     final limit = maxResults.clamp(1, 20);
 
     try {
-      final response = await _client.get(
-        searchUri,
-        headers: const <String, String>{
-          'Accept': 'application/json',
-          'User-Agent': DuckDuckGoSearchClient.defaultUserAgent,
-        },
-      ).timeout(_timeout);
+      final response = await _client
+          .get(
+            searchUri,
+            headers: const <String, String>{
+              'Accept': 'application/json',
+              'User-Agent': DuckDuckGoSearchClient.defaultUserAgent,
+            },
+          )
+          .timeout(_timeout);
 
       if (response.statusCode != 200) {
         throw WebSearchException(
@@ -126,10 +128,7 @@ class SearxngSearchClient implements WebSearchService {
 
     return parsed.replace(
       path: searchPath,
-      queryParameters: <String, String>{
-        'q': query,
-        'format': 'json',
-      },
+      queryParameters: <String, String>{'q': query, 'format': 'json'},
       fragment: null,
     );
   }

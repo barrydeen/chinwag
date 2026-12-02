@@ -65,8 +65,9 @@ class Conversation {
       'model_id': modelId,
       'system_prompt': systemPrompt,
       'tools_enabled': toolsEnabled ? 1 : 0,
-      'follow_ups_json':
-          followUpSuggestions.isEmpty ? null : jsonEncode(followUpSuggestions),
+      'follow_ups_json': followUpSuggestions.isEmpty
+          ? null
+          : jsonEncode(followUpSuggestions),
       'created_at': createdAt.toUtc().millisecondsSinceEpoch,
       'updated_at': updatedAt.toUtc().millisecondsSinceEpoch,
     };
@@ -127,14 +128,14 @@ class Conversation {
 
   @override
   int get hashCode => Object.hash(
-        id,
-        title,
-        endpointId,
-        modelId,
-        systemPrompt,
-        toolsEnabled,
-        Object.hashAll(followUpSuggestions),
-        createdAt,
-        updatedAt,
-      );
+    id,
+    title,
+    endpointId,
+    modelId,
+    systemPrompt,
+    toolsEnabled,
+    Object.hashAll(followUpSuggestions),
+    createdAt,
+    updatedAt,
+  );
 }

@@ -10,11 +10,7 @@ import '../../../app/theme.dart';
 
 /// Clean, monochrome GitHub-Flavored Markdown renderer with copyable code blocks.
 class MarkdownView extends StatelessWidget {
-  const MarkdownView({
-    super.key,
-    required this.data,
-    this.onTapUrl,
-  });
+  const MarkdownView({super.key, required this.data, this.onTapUrl});
 
   final String data;
   final Future<void> Function(String url)? onTapUrl;
@@ -34,7 +30,8 @@ class MarkdownView extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.chinwag;
     final textTheme = Theme.of(context).textTheme;
-    final bodyStyle = textTheme.bodyLarge ??
+    final bodyStyle =
+        textTheme.bodyLarge ??
         TextStyle(fontSize: 15.5, height: 1.55, color: colors.ink);
 
     final styleSheet = MarkdownStyleSheet(
@@ -80,15 +77,11 @@ class MarkdownView extends StatelessWidget {
         vertical: 6,
       ),
       blockquoteDecoration: BoxDecoration(
-        border: Border(
-          left: BorderSide(color: colors.hairline, width: 2.5),
-        ),
+        border: Border(left: BorderSide(color: colors.hairline, width: 2.5)),
       ),
       listBullet: bodyStyle.copyWith(color: colors.inkSecondary),
       horizontalRuleDecoration: BoxDecoration(
-        border: Border(
-          top: BorderSide(color: colors.hairline, width: 0.75),
-        ),
+        border: Border(top: BorderSide(color: colors.hairline, width: 0.75)),
       ),
       tableHead: bodyStyle.copyWith(
         fontSize: 13.5,
@@ -110,9 +103,7 @@ class MarkdownView extends StatelessWidget {
       extensionSet: md.ExtensionSet.gitHubFlavored,
       styleSheet: styleSheet,
       onTapLink: _handleLink,
-      builders: <String, MarkdownElementBuilder>{
-        'pre': _PreCodeBlockBuilder(),
-      },
+      builders: <String, MarkdownElementBuilder>{'pre': _PreCodeBlockBuilder()},
     );
   }
 }
@@ -155,10 +146,7 @@ class _PreCodeBlockBuilder extends MarkdownElementBuilder {
 }
 
 class _MonochromeCodeBlock extends StatefulWidget {
-  const _MonochromeCodeBlock({
-    required this.code,
-    this.language,
-  });
+  const _MonochromeCodeBlock({required this.code, this.language});
 
   final String code;
   final String? language;

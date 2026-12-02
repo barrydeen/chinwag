@@ -18,16 +18,12 @@ class MediaProcessorImpl implements MediaProcessor {
   }) : _storage = storage ?? LocalAttachmentStorage(),
        _nativeBridge = nativeBridge ?? MethodChannelMediaBridge() {
     _imageProcessor = imageProcessor ?? ImageProcessor(storage: _storage);
-    _pdfProcessor = pdfProcessor ??
-        PdfProcessor(
-          storage: _storage,
-          nativeBridge: _nativeBridge,
-        );
-    _videoProcessor = videoProcessor ??
-        VideoProcessor(
-          storage: _storage,
-          nativeBridge: _nativeBridge,
-        );
+    _pdfProcessor =
+        pdfProcessor ??
+        PdfProcessor(storage: _storage, nativeBridge: _nativeBridge);
+    _videoProcessor =
+        videoProcessor ??
+        VideoProcessor(storage: _storage, nativeBridge: _nativeBridge);
   }
 
   final AttachmentStorage _storage;

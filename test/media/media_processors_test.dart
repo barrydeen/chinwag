@@ -89,75 +89,84 @@ void main() {
   });
 
   group('LocalAttachmentStorage', () {
-    test('creates sanitized attachment dir, copies file, and cleans up safely', () async {
-      final srcFile = File(p.join(sourceDir.path, 'notes.txt'));
-      await srcFile.writeAsString('hello chinwag');
+    test(
+      'creates sanitized attachment dir, copies file, and cleans up safely',
+      () async {
+        final srcFile = File(p.join(sourceDir.path, 'notes.txt'));
+        await srcFile.writeAsString('hello chinwag');
 
-      final copiedPath = await storage.copyFileToAttachmentDir(
-        '../escape/att_01',
-        srcFile.path,
-        '../evil/document.pdf',
-      );
+        final copiedPath = await storage.copyFileToAttachmentDir(
+          '../escape/att_01',
+          srcFile.path,
+          '../evil/document.pdf',
+        );
 
-      expect(p.isWithin(appDocsDir.path, copiedPath), isTrue);
-      expect(await File(copiedPath).readAsString(), 'hello chinwag');
+        expect(p.isWithin(appDocsDir.path, copiedPath), isTrue);
+        expect(await File(copiedPath).readAsString(), 'hello chinwag');
 
-      await storage.deleteAttachmentFiles(<String>[copiedPath]);
-      expect(await File(copiedPath).exists(), isFalse);
-      expect(await Directory(p.dirname(copiedPath)).exists(), isFalse);
-    });
+        await storage.deleteAttachmentFiles(<String>[copiedPath]);
+        expect(await File(copiedPath).exists(), isFalse);
+        expect(await Directory(p.dirname(copiedPath)).exists(), isFalse);
+      },
+    );
   });
 
   group('ImageProcessor', () {
-    test('downscales oversized PNG in Isolate.run, encodes JPEG and thumbnail', () async {
-      final bigImage = img.Image(width: 2400, height: 1200);
-      img.fill(bigImage, color: img.ColorRgb8(40, 120, 200));
-      final sourcePath = p.join(sourceDir.path, 'landscape_photo.png');
-      await File(sourcePath).writeAsBytes(img.encodePng(bigImage));
+    test(
+      'downscales oversized PNG in Isolate.run, encodes JPEG and thumbnail',
+      () async {
+        final bigImage = img.Image(width: 2400, height: 1200);
+        img.fill(bigImage, color: img.ColorRgb8(40, 120, 200));
+        final sourcePath = p.join(sourceDir.path, 'landscape_photo.png');
+        await File(sourcePath).writeAsBytes(img.encodePng(bigImage));
 
-      final fixedNow = DateTime.utc(2026, 12, 2, 10, 0, 0);
-      final processor = ImageProcessor(
-        storage: storage,
-        idGenerator: () => 'img-att-1',
-        nowProvider: () => fixedNow,
-      );
+        final fixedNow = DateTime.utc(2026, 12, 2, 10, 0, 0);
+        final processor = ImageProcessor(
+          storage: storage,
+          idGenerator: () => 'img-att-1',
+          nowProvider: () => fixedNow,
+        );
 
-      final attachment = await processor.process(
-        sourcePath: sourcePath,
-        messageId: 'msg-1',
-        settings: const AppSettings(
-          imageMaxDimension: 1536,
-          imageJpegQuality: 85,
-        ),
-      );
+        final attachment = await processor.process(
+          sourcePath: sourcePath,
+          messageId: 'msg-1',
+          settings: const AppSettings(
+            imageMaxDimension: 1536,
+            imageJpegQuality: 85,
+          ),
+        );
 
-      expect(attachment.id, 'img-att-1');
-      expect(attachment.messageId, 'msg-1');
-      expect(attachment.type, AttachmentType.image);
-      expect(attachment.mimeType, 'image/jpeg');
-      expect(attachment.fileName, 'landscape_photo.jpg');
-      expect(attachment.width, 1536);
-      expect(attachment.height, 768);
-      expect(attachment.createdAt, fixedNow);
-      expect(await File(attachment.filePath).exists(), isTrue);
-      expect(attachment.fileSizeBytes, await File(attachment.filePath).length());
+        expect(attachment.id, 'img-att-1');
+        expect(attachment.messageId, 'msg-1');
+        expect(attachment.type, AttachmentType.image);
+        expect(attachment.mimeType, 'image/jpeg');
+        expect(attachment.fileName, 'landscape_photo.jpg');
+        expect(attachment.width, 1536);
+        expect(attachment.height, 768);
+        expect(attachment.createdAt, fixedNow);
+        expect(await File(attachment.filePath).exists(), isTrue);
+        expect(
+          attachment.fileSizeBytes,
+          await File(attachment.filePath).length(),
+        );
 
-      // Verify actual decoded JPEG dimensions and thumbnail dimensions.
-      final decodedMain = img.decodeJpg(
-        await File(attachment.filePath).readAsBytes(),
-      );
-      expect(decodedMain, isNotNull);
-      expect(decodedMain!.width, 1536);
-      expect(decodedMain.height, 768);
+        // Verify actual decoded JPEG dimensions and thumbnail dimensions.
+        final decodedMain = img.decodeJpg(
+          await File(attachment.filePath).readAsBytes(),
+        );
+        expect(decodedMain, isNotNull);
+        expect(decodedMain!.width, 1536);
+        expect(decodedMain.height, 768);
 
-      expect(attachment.thumbnailPath, isNotNull);
-      final decodedThumb = img.decodeJpg(
-        await File(attachment.thumbnailPath!).readAsBytes(),
-      );
-      expect(decodedThumb, isNotNull);
-      expect(decodedThumb!.width, 320);
-      expect(decodedThumb.height, 160);
-    });
+        expect(attachment.thumbnailPath, isNotNull);
+        final decodedThumb = img.decodeJpg(
+          await File(attachment.thumbnailPath!).readAsBytes(),
+        );
+        expect(decodedThumb, isNotNull);
+        expect(decodedThumb!.width, 320);
+        expect(decodedThumb.height, 160);
+      },
+    );
 
     test('bakes EXIF orientation and does not upscale small images', () async {
       final smallPortrait = img.Image(width: 120, height: 80);
@@ -201,69 +210,87 @@ void main() {
   });
 
   group('PdfProcessor', () {
-    test('copies PDF locally and returns extracted text & page count', () async {
-      final srcPdf = File(p.join(sourceDir.path, 'spec.pdf'));
-      await srcPdf.writeAsBytes(<int>[0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x34]);
+    test(
+      'copies PDF locally and returns extracted text & page count',
+      () async {
+        final srcPdf = File(p.join(sourceDir.path, 'spec.pdf'));
+        await srcPdf.writeAsBytes(<int>[
+          0x25,
+          0x50,
+          0x44,
+          0x46,
+          0x2D,
+          0x31,
+          0x2E,
+          0x34,
+        ]);
 
-      final fakeBridge = _FakeNativeMediaBridge()
-        ..pdfResult = const PdfExtractionResult(
-          text: 'Chinwag Specification Document',
-          pageCount: 5,
-          truncated: true,
+        final fakeBridge = _FakeNativeMediaBridge()
+          ..pdfResult = const PdfExtractionResult(
+            text: 'Chinwag Specification Document',
+            pageCount: 5,
+            truncated: true,
+          );
+
+        final processor = PdfProcessor(
+          storage: storage,
+          nativeBridge: fakeBridge,
+          idGenerator: () => 'pdf-att-1',
         );
 
-      final processor = PdfProcessor(
-        storage: storage,
-        nativeBridge: fakeBridge,
-        idGenerator: () => 'pdf-att-1',
-      );
-
-      final attachment = await processor.process(
-        sourcePath: srcPdf.path,
-        messageId: 'msg-pdf-1',
-      );
-
-      expect(attachment.id, 'pdf-att-1');
-      expect(attachment.type, AttachmentType.pdf);
-      expect(attachment.mimeType, 'application/pdf');
-      expect(attachment.fileName, 'spec.pdf');
-      expect(attachment.pageCount, 5);
-      expect(attachment.fileSizeBytes, 8);
-      expect(attachment.extractedText, contains('Chinwag Specification Document'));
-      expect(attachment.extractedText, contains('truncated'));
-      expect(fakeBridge.lastPdfPath, attachment.filePath);
-      expect(await File(attachment.filePath).exists(), isTrue);
-    });
-
-    test('gracefully annotates scanned or empty PDFs with a clear note', () async {
-      final srcPdf = File(p.join(sourceDir.path, 'scan.pdf'));
-      await srcPdf.writeAsBytes(<int>[0x25, 0x50, 0x44, 0x46]);
-
-      final fakeBridge = _FakeNativeMediaBridge()
-        ..pdfResult = const PdfExtractionResult(
-          text: '   \n  ',
-          pageCount: 3,
-          truncated: false,
+        final attachment = await processor.process(
+          sourcePath: srcPdf.path,
+          messageId: 'msg-pdf-1',
         );
 
-      final processor = PdfProcessor(
-        storage: storage,
-        nativeBridge: fakeBridge,
-        idGenerator: () => 'pdf-att-empty',
-      );
+        expect(attachment.id, 'pdf-att-1');
+        expect(attachment.type, AttachmentType.pdf);
+        expect(attachment.mimeType, 'application/pdf');
+        expect(attachment.fileName, 'spec.pdf');
+        expect(attachment.pageCount, 5);
+        expect(attachment.fileSizeBytes, 8);
+        expect(
+          attachment.extractedText,
+          contains('Chinwag Specification Document'),
+        );
+        expect(attachment.extractedText, contains('truncated'));
+        expect(fakeBridge.lastPdfPath, attachment.filePath);
+        expect(await File(attachment.filePath).exists(), isTrue);
+      },
+    );
 
-      final attachment = await processor.process(
-        sourcePath: srcPdf.path,
-        messageId: 'msg-pdf-2',
-      );
+    test(
+      'gracefully annotates scanned or empty PDFs with a clear note',
+      () async {
+        final srcPdf = File(p.join(sourceDir.path, 'scan.pdf'));
+        await srcPdf.writeAsBytes(<int>[0x25, 0x50, 0x44, 0x46]);
 
-      expect(attachment.pageCount, 3);
-      expect(
-        attachment.extractedText,
-        contains('No extractable text found in this PDF (3 pages)'),
-      );
-      expect(attachment.extractedText, contains('scanned'));
-    });
+        final fakeBridge = _FakeNativeMediaBridge()
+          ..pdfResult = const PdfExtractionResult(
+            text: '   \n  ',
+            pageCount: 3,
+            truncated: false,
+          );
+
+        final processor = PdfProcessor(
+          storage: storage,
+          nativeBridge: fakeBridge,
+          idGenerator: () => 'pdf-att-empty',
+        );
+
+        final attachment = await processor.process(
+          sourcePath: srcPdf.path,
+          messageId: 'msg-pdf-2',
+        );
+
+        expect(attachment.pageCount, 3);
+        expect(
+          attachment.extractedText,
+          contains('No extractable text found in this PDF (3 pages)'),
+        );
+        expect(attachment.extractedText, contains('scanned'));
+      },
+    );
 
     test('cleans up copied directory when native extraction throws', () async {
       final srcPdf = File(p.join(sourceDir.path, 'locked.pdf'));
@@ -279,10 +306,8 @@ void main() {
       );
 
       await expectLater(
-        () => processor.process(
-          sourcePath: srcPdf.path,
-          messageId: 'msg-pdf-3',
-        ),
+        () =>
+            processor.process(sourcePath: srcPdf.path, messageId: 'msg-pdf-3'),
         throwsA(isA<MediaProcessingException>()),
       );
 
@@ -294,37 +319,40 @@ void main() {
   });
 
   group('VideoProcessor', () {
-    test('copies video, extracts thumbnail & keyframes, and allows raw when <= 25MB', () async {
-      final srcVideo = File(p.join(sourceDir.path, 'clip.mp4'));
-      await srcVideo.writeAsBytes(List<int>.filled(4096, 1));
+    test(
+      'copies video, extracts thumbnail & keyframes, and allows raw when <= 25MB',
+      () async {
+        final srcVideo = File(p.join(sourceDir.path, 'clip.mp4'));
+        await srcVideo.writeAsBytes(List<int>.filled(4096, 1));
 
-      final fakeBridge = _FakeNativeMediaBridge();
-      final processor = VideoProcessor(
-        storage: storage,
-        nativeBridge: fakeBridge,
-        idGenerator: () => 'vid-att-1',
-      );
+        final fakeBridge = _FakeNativeMediaBridge();
+        final processor = VideoProcessor(
+          storage: storage,
+          nativeBridge: fakeBridge,
+          idGenerator: () => 'vid-att-1',
+        );
 
-      final attachment = await processor.process(
-        sourcePath: srcVideo.path,
-        messageId: 'msg-vid-1',
-        settings: const AppSettings(videoMaxFrames: 6),
-        sendRawVideo: true,
-      );
+        final attachment = await processor.process(
+          sourcePath: srcVideo.path,
+          messageId: 'msg-vid-1',
+          settings: const AppSettings(videoMaxFrames: 6),
+          sendRawVideo: true,
+        );
 
-      expect(attachment.id, 'vid-att-1');
-      expect(attachment.type, AttachmentType.video);
-      expect(attachment.mimeType, 'video/mp4');
-      expect(attachment.fileName, 'clip.mp4');
-      expect(attachment.fileSizeBytes, 4096);
-      expect(attachment.durationMs, 12500);
-      expect(attachment.width, 1920);
-      expect(attachment.height, 1080);
-      expect(attachment.thumbnailPath, isNotNull);
-      expect(attachment.framePaths, hasLength(2));
-      expect(attachment.sendRawVideo, isTrue);
-      expect(fakeBridge.lastVideoMaxFrames, 6);
-    });
+        expect(attachment.id, 'vid-att-1');
+        expect(attachment.type, AttachmentType.video);
+        expect(attachment.mimeType, 'video/mp4');
+        expect(attachment.fileName, 'clip.mp4');
+        expect(attachment.fileSizeBytes, 4096);
+        expect(attachment.durationMs, 12500);
+        expect(attachment.width, 1920);
+        expect(attachment.height, 1080);
+        expect(attachment.thumbnailPath, isNotNull);
+        expect(attachment.framePaths, hasLength(2));
+        expect(attachment.sendRawVideo, isTrue);
+        expect(fakeBridge.lastVideoMaxFrames, 6);
+      },
+    );
 
     test('enforces 25MB raw-video guard for oversized videos', () async {
       final largeVideo = File(p.join(sourceDir.path, 'huge.mov'));
@@ -361,7 +389,9 @@ void main() {
       );
 
       final tinyPng = File(p.join(sourceDir.path, 'tiny.png'));
-      await tinyPng.writeAsBytes(img.encodePng(img.Image(width: 64, height: 64)));
+      await tinyPng.writeAsBytes(
+        img.encodePng(img.Image(width: 64, height: 64)),
+      );
 
       final pdfFile = File(p.join(sourceDir.path, 'doc.pdf'));
       await pdfFile.writeAsBytes(<int>[0x25, 0x50, 0x44, 0x46]);
@@ -403,67 +433,73 @@ void main() {
           .setMockMethodCallHandler(channel, null);
     });
 
-    test('invokes native methods with exact arguments and parses results', () async {
-      final calls = <MethodCall>[];
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, (call) async {
-        calls.add(call);
-        if (call.method == 'extractPdfText') {
-          return <String, Object?>{
-            'text': 'Hello PDF',
-            'pageCount': 4,
-            'truncated': false,
-          };
-        }
-        if (call.method == 'extractVideoFrames') {
-          return <String, Object?>{
-            'durationMs': 9000,
-            'width': 1280,
-            'height': 720,
-            'thumbnailPath': '/tmp/thumbnail.jpg',
-            'framePaths': <String>['/tmp/frame_00.jpg', '/tmp/frame_01.jpg'],
-          };
-        }
-        return null;
-      });
+    test(
+      'invokes native methods with exact arguments and parses results',
+      () async {
+        final calls = <MethodCall>[];
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (call) async {
+              calls.add(call);
+              if (call.method == 'extractPdfText') {
+                return <String, Object?>{
+                  'text': 'Hello PDF',
+                  'pageCount': 4,
+                  'truncated': false,
+                };
+              }
+              if (call.method == 'extractVideoFrames') {
+                return <String, Object?>{
+                  'durationMs': 9000,
+                  'width': 1280,
+                  'height': 720,
+                  'thumbnailPath': '/tmp/thumbnail.jpg',
+                  'framePaths': <String>[
+                    '/tmp/frame_00.jpg',
+                    '/tmp/frame_01.jpg',
+                  ],
+                };
+              }
+              return null;
+            });
 
-      final bridge = MethodChannelMediaBridge();
+        final bridge = MethodChannelMediaBridge();
 
-      final pdf = await bridge.extractPdfText(
-        filePath: '/data/doc.pdf',
-        maxPages: 30,
-        maxChars: 10000,
-      );
-      expect(pdf.text, 'Hello PDF');
-      expect(pdf.pageCount, 4);
-      expect(pdf.truncated, isFalse);
+        final pdf = await bridge.extractPdfText(
+          filePath: '/data/doc.pdf',
+          maxPages: 30,
+          maxChars: 10000,
+        );
+        expect(pdf.text, 'Hello PDF');
+        expect(pdf.pageCount, 4);
+        expect(pdf.truncated, isFalse);
 
-      final video = await bridge.extractVideoFrames(
-        filePath: '/data/video.mp4',
-        outputDir: '/data/out',
-        maxFrames: 4,
-        maxDimension: 512,
-        jpegQuality: 75,
-      );
-      expect(video.durationMs, 9000);
-      expect(video.width, 1280);
-      expect(video.height, 720);
-      expect(video.thumbnailPath, '/tmp/thumbnail.jpg');
-      expect(video.framePaths, hasLength(2));
+        final video = await bridge.extractVideoFrames(
+          filePath: '/data/video.mp4',
+          outputDir: '/data/out',
+          maxFrames: 4,
+          maxDimension: 512,
+          jpegQuality: 75,
+        );
+        expect(video.durationMs, 9000);
+        expect(video.width, 1280);
+        expect(video.height, 720);
+        expect(video.thumbnailPath, '/tmp/thumbnail.jpg');
+        expect(video.framePaths, hasLength(2));
 
-      expect(calls, hasLength(2));
-      expect(calls[0].method, 'extractPdfText');
-      expect(calls[1].method, 'extractVideoFrames');
-    });
+        expect(calls, hasLength(2));
+        expect(calls[0].method, 'extractPdfText');
+        expect(calls[1].method, 'extractVideoFrames');
+      },
+    );
 
     test('wraps PlatformException into MediaProcessingException', () async {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
-        throw PlatformException(
-          code: 'PDF_EXTRACT_ERROR',
-          message: 'Corrupt PDF header',
-        );
-      });
+            throw PlatformException(
+              code: 'PDF_EXTRACT_ERROR',
+              message: 'Corrupt PDF header',
+            );
+          });
 
       final bridge = MethodChannelMediaBridge();
 

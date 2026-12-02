@@ -18,8 +18,8 @@ class VideoProcessor {
     DateTime Function()? nowProvider,
     this._maxFrameDimension = defaultMaxFrameDimension,
     this._frameJpegQuality = defaultFrameJpegQuality,
-  })  : _idGenerator = idGenerator ?? const Uuid().v4,
-        _nowProvider = nowProvider ?? _defaultUtcNow;
+  }) : _idGenerator = idGenerator ?? const Uuid().v4,
+       _nowProvider = nowProvider ?? _defaultUtcNow;
 
   /// Hard cap (25 MiB) for allowing raw base64 `video_url` uploads.
   static const int maxRawVideoBytes = 25 * 1024 * 1024;
@@ -83,8 +83,9 @@ class VideoProcessor {
         mimeType: mimeType,
         filePath: copiedPath,
         fileSizeBytes: fileSizeBytes,
-        thumbnailPath:
-            extraction.thumbnailPath.isNotEmpty ? extraction.thumbnailPath : null,
+        thumbnailPath: extraction.thumbnailPath.isNotEmpty
+            ? extraction.thumbnailPath
+            : null,
         durationMs: extraction.durationMs,
         framePaths: List<String>.unmodifiable(extraction.framePaths),
         sendRawVideo: allowRaw,

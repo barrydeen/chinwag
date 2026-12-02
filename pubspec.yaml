@@ -1,7 +1,10 @@
 name: chinwag
-description: "Chinwag — a calm, minimal, local-first AI chat client for custom OpenAI-compatible endpoints."
+description: "Minimal, local-first Flutter AI chat client for any OpenAI-compatible API."
 publish_to: 'none'
 version: 0.1.0+1
+homepage: https://github.com/barrydeen/chinwag
+repository: https://github.com/barrydeen/chinwag
+issue_tracker: https://github.com/barrydeen/chinwag/issues
 
 environment:
   sdk: ^3.12.0

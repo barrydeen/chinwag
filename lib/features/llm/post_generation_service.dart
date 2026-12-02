@@ -59,22 +59,18 @@ class PostGenerationServiceImpl implements PostGenerationService {
       final auxEndpointId = settings.auxEndpointId!.trim();
       final auxModelId = settings.auxModelId!.trim();
       try {
-        final auxEndpoint = await _endpointRepository.getEndpoint(auxEndpointId);
+        final auxEndpoint = await _endpointRepository.getEndpoint(
+          auxEndpointId,
+        );
         if (auxEndpoint != null) {
-          return AuxModelTarget(
-            endpoint: auxEndpoint,
-            modelId: auxModelId,
-          );
+          return AuxModelTarget(endpoint: auxEndpoint, modelId: auxModelId);
         }
       } catch (_) {
         // Fall back seamlessly to the active conversation endpoint/model.
       }
     }
 
-    return AuxModelTarget(
-      endpoint: fallbackEndpoint,
-      modelId: fallbackModelId,
-    );
+    return AuxModelTarget(endpoint: fallbackEndpoint, modelId: fallbackModelId);
   }
 
   @override
@@ -90,8 +86,10 @@ class PostGenerationServiceImpl implements PostGenerationService {
     }
 
     final clippedUser = _truncate(userPrompt.trim(), _maxTitleInputChars);
-    final clippedAssistant =
-        _truncate(assistantResponse.trim(), _maxTitleInputChars);
+    final clippedAssistant = _truncate(
+      assistantResponse.trim(),
+      _maxTitleInputChars,
+    );
     if (clippedUser.isEmpty && clippedAssistant.isEmpty) {
       return null;
     }
@@ -118,8 +116,7 @@ class PostGenerationServiceImpl implements PostGenerationService {
         },
         <String, dynamic>{
           'role': 'user',
-          'content':
-              'User: $clippedUser\n\nAssistant: $clippedAssistant',
+          'content': 'User: $clippedUser\n\nAssistant: $clippedAssistant',
         },
       ];
 
@@ -184,10 +181,7 @@ class PostGenerationServiceImpl implements PostGenerationService {
               'else:\n'
               '{"questions": ["Question 1?", "Question 2?", "Question 3?"]}',
         },
-        <String, dynamic>{
-          'role': 'user',
-          'content': transcript,
-        },
+        <String, dynamic>{'role': 'user', 'content': transcript},
       ];
 
       final raw = await _llmClient.completeChat(
@@ -244,8 +238,10 @@ class PostGenerationServiceImpl implements PostGenerationService {
         reason: 'Empty user prompt',
       );
     }
-    final clippedAssistant =
-        _truncate(assistantResponse.trim(), _maxMemoryAssistantChars);
+    final clippedAssistant = _truncate(
+      assistantResponse.trim(),
+      _maxMemoryAssistantChars,
+    );
 
     final maxChars = AppSettings.clampMemoryMaxChars(settings.memoryMaxChars);
 
@@ -359,10 +355,7 @@ class PostGenerationServiceImpl implements PostGenerationService {
         reason: parsed.reason,
       );
     } catch (_) {
-      return MemoryUpdateResult(
-        updated: false,
-        memory: existing,
-      );
+      return MemoryUpdateResult(updated: false, memory: existing);
     }
   }
 
@@ -461,7 +454,7 @@ class PostGenerationServiceImpl implements PostGenerationService {
   /// Resiliently parses a selective memory decision JSON object.
   @visibleForTesting
   static ({bool shouldUpdate, String? memory, String? reason})?
-      parseMemoryUpdateResponse(String raw) {
+  parseMemoryUpdateResponse(String raw) {
     var text = OpenAiLlmClient.stripReasoningBlocks(raw).trim();
     if (text.isEmpty) return null;
 
@@ -542,9 +535,7 @@ class PostGenerationServiceImpl implements PostGenerationService {
     if (decoded == null) return null;
 
     if (decoded is List) {
-      return decoded
-          .whereType<String>()
-          .toList(growable: false);
+      return decoded.whereType<String>().toList(growable: false);
     }
 
     if (decoded is Map) {
@@ -593,8 +584,9 @@ class PostGenerationServiceImpl implements PostGenerationService {
     final firstBracket = text.indexOf('[');
     final lastBracket = text.lastIndexOf(']');
     if (firstBracket != -1 && lastBracket > firstBracket) {
-      final decoded =
-          _tryJsonDecode(text.substring(firstBracket, lastBracket + 1));
+      final decoded = _tryJsonDecode(
+        text.substring(firstBracket, lastBracket + 1),
+      );
       if (decoded != null) return decoded;
     }
 
@@ -657,7 +649,9 @@ class PostGenerationServiceImpl implements PostGenerationService {
       changed = false;
       for (final (open, close) in quotePairs) {
         if (value.startsWith(open) && value.endsWith(close)) {
-          value = value.substring(open.length, value.length - close.length).trim();
+          value = value
+              .substring(open.length, value.length - close.length)
+              .trim();
           changed = true;
           break;
         }

@@ -8,10 +8,9 @@ import '../../core/interfaces/interfaces.dart';
 /// Stores copied and processed chat attachments locally under
 /// `<appDocumentsDir>/attachments/<attachmentId>/` with path-safety guards.
 class LocalAttachmentStorage implements AttachmentStorage {
-  LocalAttachmentStorage({
-    Future<Directory> Function()? baseDirectoryProvider,
-  }) : _baseDirectoryProvider =
-            baseDirectoryProvider ?? getApplicationDocumentsDirectory;
+  LocalAttachmentStorage({Future<Directory> Function()? baseDirectoryProvider})
+    : _baseDirectoryProvider =
+          baseDirectoryProvider ?? getApplicationDocumentsDirectory;
 
   static const String attachmentsFolderName = 'attachments';
 
@@ -66,9 +65,7 @@ class LocalAttachmentStorage implements AttachmentStorage {
     if (safeId.isEmpty) return;
 
     final baseDir = await _baseDirectoryProvider();
-    final dir = Directory(
-      p.join(baseDir.path, attachmentsFolderName, safeId),
-    );
+    final dir = Directory(p.join(baseDir.path, attachmentsFolderName, safeId));
     if (await dir.exists()) {
       try {
         await dir.delete(recursive: true);

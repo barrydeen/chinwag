@@ -96,94 +96,109 @@ const String _ddgLiteFixture = '''
 
 void main() {
   group('DuckDuckGoSearchClient', () {
-    test('parses HTML results, unwraps uddg URLs, skips ads and duplicates', () async {
-      final requestedUrls = <Uri>[];
-      String? capturedUserAgent;
+    test(
+      'parses HTML results, unwraps uddg URLs, skips ads and duplicates',
+      () async {
+        final requestedUrls = <Uri>[];
+        String? capturedUserAgent;
 
-      final mockClient = MockClient((request) async {
-        requestedUrls.add(request.url);
-        capturedUserAgent = request.headers['User-Agent'];
-        return http.Response(_ddgHtmlFixture, 200);
-      });
+        final mockClient = MockClient((request) async {
+          requestedUrls.add(request.url);
+          capturedUserAgent = request.headers['User-Agent'];
+          return http.Response(_ddgHtmlFixture, 200);
+        });
 
-      final client = DuckDuckGoSearchClient(httpClient: mockClient);
-      final results = await client.search('flutter docs', maxResults: 5);
+        final client = DuckDuckGoSearchClient(httpClient: mockClient);
+        final results = await client.search('flutter docs', maxResults: 5);
 
-      expect(requestedUrls, hasLength(1));
-      expect(requestedUrls.first.host, 'html.duckduckgo.com');
-      expect(requestedUrls.first.queryParameters['q'], 'flutter docs');
-      expect(capturedUserAgent, contains('Mobile'));
+        expect(requestedUrls, hasLength(1));
+        expect(requestedUrls.first.host, 'html.duckduckgo.com');
+        expect(requestedUrls.first.queryParameters['q'], 'flutter docs');
+        expect(capturedUserAgent, contains('Mobile'));
 
-      expect(results, hasLength(2));
-      expect(results[0].title, 'Flutter Documentation');
-      expect(results[0].url, 'https://flutter.dev/docs');
-      expect(results[0].snippet, 'Build apps for any screen with Flutter.');
-      expect(results[1].title, 'Dart Language Guides');
-      expect(results[1].url, 'https://dart.dev/guides');
-      expect(
-        results[1].snippet,
-        'Official Dart programming guides and tutorials.',
-      );
-    });
+        expect(results, hasLength(2));
+        expect(results[0].title, 'Flutter Documentation');
+        expect(results[0].url, 'https://flutter.dev/docs');
+        expect(results[0].snippet, 'Build apps for any screen with Flutter.');
+        expect(results[1].title, 'Dart Language Guides');
+        expect(results[1].url, 'https://dart.dev/guides');
+        expect(
+          results[1].snippet,
+          'Official Dart programming guides and tutorials.',
+        );
+      },
+    );
 
-    test('falls back to DuckDuckGo Lite when HTML returns bot challenge', () async {
-      final requestedHosts = <String>[];
+    test(
+      'falls back to DuckDuckGo Lite when HTML returns bot challenge',
+      () async {
+        final requestedHosts = <String>[];
 
-      final mockClient = MockClient((request) async {
-        requestedHosts.add(request.url.host);
-        if (request.url.host == 'html.duckduckgo.com') {
-          return http.Response(_ddgChallengeFixture, 202);
-        }
-        return http.Response(_ddgLiteFixture, 200);
-      });
+        final mockClient = MockClient((request) async {
+          requestedHosts.add(request.url.host);
+          if (request.url.host == 'html.duckduckgo.com') {
+            return http.Response(_ddgChallengeFixture, 202);
+          }
+          return http.Response(_ddgLiteFixture, 200);
+        });
 
-      final client = DuckDuckGoSearchClient(httpClient: mockClient);
-      final results = await client.search('dart http', maxResults: 5);
+        final client = DuckDuckGoSearchClient(httpClient: mockClient);
+        final results = await client.search('dart http', maxResults: 5);
 
-      expect(requestedHosts, <String>[
-        'html.duckduckgo.com',
-        'lite.duckduckgo.com',
-      ]);
-      expect(results, hasLength(2));
-      expect(results[0].title, 'http | Dart package');
-      expect(results[0].url, 'https://pub.dev/packages/http');
-      expect(
-        results[0].snippet,
-        'A composable, multi-platform, Future-based API for HTTP requests.',
-      );
-      expect(results[1].title, 'Direct Link Result');
-      expect(results[1].url, 'https://example.org/direct-article');
-      expect(results[1].snippet, 'Clean snippet from DuckDuckGo Lite.');
-    });
+        expect(requestedHosts, <String>[
+          'html.duckduckgo.com',
+          'lite.duckduckgo.com',
+        ]);
+        expect(results, hasLength(2));
+        expect(results[0].title, 'http | Dart package');
+        expect(results[0].url, 'https://pub.dev/packages/http');
+        expect(
+          results[0].snippet,
+          'A composable, multi-platform, Future-based API for HTTP requests.',
+        );
+        expect(results[1].title, 'Direct Link Result');
+        expect(results[1].url, 'https://example.org/direct-article');
+        expect(results[1].snippet, 'Clean snippet from DuckDuckGo Lite.');
+      },
+    );
 
-    test('falls back to Lite when HTML returns empty results and respects maxResults', () async {
-      final mockClient = MockClient((request) async {
-        if (request.url.host == 'html.duckduckgo.com') {
-          return http.Response('<html><body><div>No results</div></body></html>', 200);
-        }
-        return http.Response(_ddgLiteFixture, 200);
-      });
+    test(
+      'falls back to Lite when HTML returns empty results and respects maxResults',
+      () async {
+        final mockClient = MockClient((request) async {
+          if (request.url.host == 'html.duckduckgo.com') {
+            return http.Response(
+              '<html><body><div>No results</div></body></html>',
+              200,
+            );
+          }
+          return http.Response(_ddgLiteFixture, 200);
+        });
 
-      final client = DuckDuckGoSearchClient(httpClient: mockClient);
-      final results = await client.search('dart http', maxResults: 1);
+        final client = DuckDuckGoSearchClient(httpClient: mockClient);
+        final results = await client.search('dart http', maxResults: 1);
 
-      expect(results, hasLength(1));
-      expect(results.first.url, 'https://pub.dev/packages/http');
-    });
+        expect(results, hasLength(1));
+        expect(results.first.url, 'https://pub.dev/packages/http');
+      },
+    );
 
-    test('returns empty list for blank query without making HTTP calls', () async {
-      var callCount = 0;
-      final mockClient = MockClient((request) async {
-        callCount++;
-        return http.Response('', 200);
-      });
+    test(
+      'returns empty list for blank query without making HTTP calls',
+      () async {
+        var callCount = 0;
+        final mockClient = MockClient((request) async {
+          callCount++;
+          return http.Response('', 200);
+        });
 
-      final client = DuckDuckGoSearchClient(httpClient: mockClient);
-      final results = await client.search('   ');
+        final client = DuckDuckGoSearchClient(httpClient: mockClient);
+        final results = await client.search('   ');
 
-      expect(results, isEmpty);
-      expect(callCount, 0);
-    });
+        expect(results, isEmpty);
+        expect(callCount, 0);
+      },
+    );
 
     test('throws WebSearchException when both HTML and Lite fail', () async {
       final mockClient = MockClient((request) async {
@@ -215,33 +230,38 @@ void main() {
       );
     });
 
-    test('unwrapDuckDuckGoUrl handles redirects, direct links, ads, and invalid schemes', () {
-      expect(
-        DuckDuckGoSearchClient.unwrapDuckDuckGoUrl(
-          '//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com%2Fa%3Fb%3D1&rut=xyz',
-        ),
-        'https://example.com/a?b=1',
-      );
-      expect(
-        DuckDuckGoSearchClient.unwrapDuckDuckGoUrl(
-          '/l/?uddg=http%3A%2F%2Fexample.org%2Fpage',
-        ),
-        'http://example.org/page',
-      );
-      expect(
-        DuckDuckGoSearchClient.unwrapDuckDuckGoUrl('https://chinwag.dev/about'),
-        'https://chinwag.dev/about',
-      );
-      expect(
-        DuckDuckGoSearchClient.unwrapDuckDuckGoUrl(
-          'https://duckduckgo.com/y.js?ad_provider=bing',
-        ),
-        isNull,
-      );
-      expect(
-        DuckDuckGoSearchClient.unwrapDuckDuckGoUrl('javascript:alert(1)'),
-        isNull,
-      );
-    });
+    test(
+      'unwrapDuckDuckGoUrl handles redirects, direct links, ads, and invalid schemes',
+      () {
+        expect(
+          DuckDuckGoSearchClient.unwrapDuckDuckGoUrl(
+            '//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com%2Fa%3Fb%3D1&rut=xyz',
+          ),
+          'https://example.com/a?b=1',
+        );
+        expect(
+          DuckDuckGoSearchClient.unwrapDuckDuckGoUrl(
+            '/l/?uddg=http%3A%2F%2Fexample.org%2Fpage',
+          ),
+          'http://example.org/page',
+        );
+        expect(
+          DuckDuckGoSearchClient.unwrapDuckDuckGoUrl(
+            'https://chinwag.dev/about',
+          ),
+          'https://chinwag.dev/about',
+        );
+        expect(
+          DuckDuckGoSearchClient.unwrapDuckDuckGoUrl(
+            'https://duckduckgo.com/y.js?ad_provider=bing',
+          ),
+          isNull,
+        );
+        expect(
+          DuckDuckGoSearchClient.unwrapDuckDuckGoUrl('javascript:alert(1)'),
+          isNull,
+        );
+      },
+    );
   });
 }

@@ -35,8 +35,8 @@ class ImageProcessor {
     DateTime Function()? nowProvider,
     this._thumbnailMaxDimension = defaultThumbnailMaxDimension,
     this._thumbnailJpegQuality = defaultThumbnailJpegQuality,
-  })  : _idGenerator = idGenerator ?? const Uuid().v4,
-        _nowProvider = nowProvider ?? _defaultUtcNow;
+  }) : _idGenerator = idGenerator ?? const Uuid().v4,
+       _nowProvider = nowProvider ?? _defaultUtcNow;
 
   static const int defaultThumbnailMaxDimension = 320;
   static const int defaultThumbnailJpegQuality = 78;
@@ -83,11 +83,15 @@ class ImageProcessor {
 
     try {
       await File(mainPath).writeAsBytes(processed.mainJpegBytes, flush: true);
-      await File(thumbPath)
-          .writeAsBytes(processed.thumbnailJpegBytes, flush: true);
+      await File(
+        thumbPath,
+      ).writeAsBytes(processed.thumbnailJpegBytes, flush: true);
     } catch (e) {
       await _storage.deleteAttachmentDir(attachmentId);
-      throw MediaProcessingException('Failed to persist processed image: $e', e);
+      throw MediaProcessingException(
+        'Failed to persist processed image: $e',
+        e,
+      );
     }
 
     final displayName = _normalizeJpegFileName(

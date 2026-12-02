@@ -12,9 +12,9 @@ class TokenSpeedTracker {
     Stopwatch? stopwatch,
     this.minLiveWindowMs = 200,
     this.charsPerToken = 4.0,
-  })  : assert(minLiveWindowMs >= 0),
-        assert(charsPerToken > 0),
-        _nowMs = _buildClock(nowMs: nowMs, stopwatch: stopwatch);
+  }) : assert(minLiveWindowMs >= 0),
+       assert(charsPerToken > 0),
+       _nowMs = _buildClock(nowMs: nowMs, stopwatch: stopwatch);
 
   /// Minimum elapsed generation duration before reporting a non-zero live
   /// `tok/s` rate, preventing wild early spikes on the first few tokens.
@@ -60,15 +60,13 @@ class TokenSpeedTracker {
   }
 
   /// Records server-reported token usage metadata.
-  void recordUsage({
-    int? promptTokens,
-    int? completionTokens,
-  }) {
+  void recordUsage({int? promptTokens, int? completionTokens}) {
     if (promptTokens != null && promptTokens >= 0) {
       _promptTokens = promptTokens;
     }
     if (completionTokens != null &&
-        (completionTokens > 0 || (completionTokens == 0 && _streamedChars == 0))) {
+        (completionTokens > 0 ||
+            (completionTokens == 0 && _streamedChars == 0))) {
       _exactCompletionTokens = completionTokens;
       _firstTokenMs ??= _nowMs();
     }
@@ -110,8 +108,9 @@ class TokenSpeedTracker {
 
   TokenTelemetry _buildTelemetry({required bool isFinal}) {
     final hasExact = _exactCompletionTokens != null;
-    final completionTokens =
-        hasExact ? _exactCompletionTokens! : _estimatedCompletionTokens();
+    final completionTokens = hasExact
+        ? _exactCompletionTokens!
+        : _estimatedCompletionTokens();
     final durationMs = _currentElapsedMs();
 
     var tokPerSec = 0.0;

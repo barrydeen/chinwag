@@ -12,9 +12,7 @@ typedef AttachmentFileReader = Future<Uint8List?> Function(String path);
 /// models, including multimodal image, PDF, and video attachments as well as
 /// assistant tool-call and `role: "tool"` history messages.
 class OpenAiPayloadBuilder {
-  const OpenAiPayloadBuilder({
-    this._fileReader,
-  });
+  const OpenAiPayloadBuilder({this._fileReader});
 
   /// Maximum file size (25 MiB) permitted when sending a raw video data URI.
   static const int maxRawVideoBytes = 25 * 1024 * 1024;
@@ -42,9 +40,7 @@ class OpenAiPayloadBuilder {
     };
 
     if (stream && includeUsage) {
-      body['stream_options'] = const <String, Object?>{
-        'include_usage': true,
-      };
+      body['stream_options'] = const <String, Object?>{'include_usage': true};
     }
 
     if (tools.isNotEmpty) {
@@ -65,10 +61,7 @@ class OpenAiPayloadBuilder {
 
     final trimmedSystem = systemPrompt?.trim();
     if (trimmedSystem != null && trimmedSystem.isNotEmpty) {
-      result.add(<String, Object?>{
-        'role': 'system',
-        'content': trimmedSystem,
-      });
+      result.add(<String, Object?>{'role': 'system', 'content': trimmedSystem});
     }
 
     for (final message in messages) {
@@ -106,18 +99,12 @@ class OpenAiPayloadBuilder {
 
   Future<Map<String, Object?>> _buildUserMessage(ChatMessage message) async {
     if (message.attachments.isEmpty) {
-      return <String, Object?>{
-        'role': 'user',
-        'content': message.content,
-      };
+      return <String, Object?>{'role': 'user', 'content': message.content};
     }
 
     final parts = <Map<String, Object?>>[];
     if (message.content.isNotEmpty) {
-      parts.add(<String, Object?>{
-        'type': 'text',
-        'text': message.content,
-      });
+      parts.add(<String, Object?>{'type': 'text', 'text': message.content});
     }
 
     for (final attachment in message.attachments) {
@@ -125,31 +112,23 @@ class OpenAiPayloadBuilder {
     }
 
     if (parts.isEmpty) {
-      return <String, Object?>{
-        'role': 'user',
-        'content': '',
-      };
+      return <String, Object?>{'role': 'user', 'content': ''};
     }
 
-    return <String, Object?>{
-      'role': 'user',
-      'content': parts,
-    };
+    return <String, Object?>{'role': 'user', 'content': parts};
   }
 
   Map<String, Object?> _buildAssistantMessage(ChatMessage message) {
     if (message.toolCalls.isEmpty) {
-      return <String, Object?>{
-        'role': 'assistant',
-        'content': message.content,
-      };
+      return <String, Object?>{'role': 'assistant', 'content': message.content};
     }
 
     return <String, Object?>{
       'role': 'assistant',
       'content': message.content.isEmpty ? null : message.content,
-      'tool_calls':
-          message.toolCalls.map((call) => call.toOpenAiJson()).toList(),
+      'tool_calls': message.toolCalls
+          .map((call) => call.toOpenAiJson())
+          .toList(),
     };
   }
 
@@ -179,15 +158,14 @@ class OpenAiPayloadBuilder {
       ];
     }
 
-    final mime =
-        attachment.mimeType.trim().isEmpty ? 'image/jpeg' : attachment.mimeType;
+    final mime = attachment.mimeType.trim().isEmpty
+        ? 'image/jpeg'
+        : attachment.mimeType;
     final encoded = base64Encode(bytes);
     return <Map<String, Object?>>[
       <String, Object?>{
         'type': 'image_url',
-        'image_url': <String, Object?>{
-          'url': 'data:$mime;base64,$encoded',
-        },
+        'image_url': <String, Object?>{'url': 'data:$mime;base64,$encoded'},
       },
     ];
   }
@@ -201,10 +179,7 @@ class OpenAiPayloadBuilder {
         ? '(No extractable text found in PDF.)'
         : extracted;
     return <Map<String, Object?>>[
-      <String, Object?>{
-        'type': 'text',
-        'text': '$header\n$body',
-      },
+      <String, Object?>{'type': 'text', 'text': '$header\n$body'},
     ];
   }
 
@@ -214,8 +189,7 @@ class OpenAiPayloadBuilder {
     final durationLabel = _formatDuration(attachment.durationMs);
 
     if (attachment.sendRawVideo) {
-      final withinMetadataGuard =
-          attachment.fileSizeBytes <= maxRawVideoBytes;
+      final withinMetadataGuard = attachment.fileSizeBytes <= maxRawVideoBytes;
       if (withinMetadataGuard) {
         final bytes = await _readFileBytes(attachment.filePath);
         if (bytes != null &&
@@ -228,10 +202,7 @@ class OpenAiPayloadBuilder {
               ? '[Attached video: ${attachment.fileName}, $durationLabel]'
               : '[Attached video: ${attachment.fileName}]';
           return <Map<String, Object?>>[
-            <String, Object?>{
-              'type': 'text',
-              'text': header,
-            },
+            <String, Object?>{'type': 'text', 'text': header},
             <String, Object?>{
               'type': 'video_url',
               'video_url': <String, Object?>{
@@ -250,10 +221,7 @@ class OpenAiPayloadBuilder {
       );
     }
 
-    return _buildVideoKeyframeParts(
-      attachment,
-      durationLabel: durationLabel,
-    );
+    return _buildVideoKeyframeParts(attachment, durationLabel: durationLabel);
   }
 
   Future<List<Map<String, Object?>>> _buildVideoKeyframeParts(

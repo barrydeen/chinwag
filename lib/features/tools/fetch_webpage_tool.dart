@@ -19,8 +19,8 @@ class FetchWebpageTool implements AgentTool {
     this._timeout = const Duration(seconds: 15),
     this._maxResponseBytes = defaultMaxResponseBytes,
     this._maxOutputChars = defaultMaxOutputChars,
-  })  : _client = httpClient ?? http.Client(),
-        _ownsClient = httpClient == null;
+  }) : _client = httpClient ?? http.Client(),
+       _ownsClient = httpClient == null;
 
   static const String toolName = 'fetch_webpage';
   static const int defaultMaxResponseBytes = 512 * 1024;
@@ -141,25 +141,25 @@ class FetchWebpageTool implements AgentTool {
       if (streamed.statusCode < 200 || streamed.statusCode >= 300) {
         // Drain stream quietly to avoid socket leaks.
         await streamed.stream.drain<void>().timeout(
-              const Duration(seconds: 2),
-              onTimeout: () {},
-            );
+          const Duration(seconds: 2),
+          onTimeout: () {},
+        );
         return ToolExecutionResult(
           toolCallId: toolCallId,
           toolName: toolName,
-          outputText:
-              'Failed to fetch $uri: HTTP ${streamed.statusCode}.',
+          outputText: 'Failed to fetch $uri: HTTP ${streamed.statusCode}.',
           displaySummary: 'HTTP ${streamed.statusCode} (${uri.host})',
           isError: true,
         );
       }
 
-      final contentType = (streamed.headers['content-type'] ?? '').toLowerCase();
+      final contentType = (streamed.headers['content-type'] ?? '')
+          .toLowerCase();
       if (_isUnsupportedBinaryContentType(contentType)) {
         await streamed.stream.drain<void>().timeout(
-              const Duration(seconds: 2),
-              onTimeout: () {},
-            );
+          const Duration(seconds: 2),
+          onTimeout: () {},
+        );
         return ToolExecutionResult(
           toolCallId: toolCallId,
           toolName: toolName,
@@ -177,7 +177,8 @@ class FetchWebpageTool implements AgentTool {
       );
 
       final rawBody = utf8.decode(readResult.bytes, allowMalformed: true);
-      final isHtml = contentType.contains('text/html') ||
+      final isHtml =
+          contentType.contains('text/html') ||
           contentType.contains('application/xhtml+xml') ||
           (contentType.isEmpty && _looksLikeHtml(rawBody));
 
@@ -222,11 +223,7 @@ class FetchWebpageTool implements AgentTool {
         outputText: buffer.toString(),
         displaySummary: 'Fetched ${uri.host}',
         sources: <ToolSource>[
-          ToolSource(
-            title: sourceTitle,
-            url: uri.toString(),
-            snippet: snippet,
-          ),
+          ToolSource(title: sourceTitle, url: uri.toString(), snippet: snippet),
         ],
       );
     } on TimeoutException {
@@ -267,10 +264,7 @@ class FetchWebpageTool implements AgentTool {
 
     final buffer = StringBuffer();
     _writeReadableNodes(root, buffer);
-    return (
-      title: title,
-      text: _normalizePlainText(buffer.toString()),
-    );
+    return (title: title, text: _normalizePlainText(buffer.toString()));
   }
 
   static void _writeReadableNodes(dom.Node node, StringBuffer buffer) {
@@ -342,7 +336,10 @@ class FetchWebpageTool implements AgentTool {
       },
       onDone: () {
         if (!completer.isCompleted) {
-          completer.complete((bytes: builder.takeBytes(), truncated: truncated));
+          completer.complete((
+            bytes: builder.takeBytes(),
+            truncated: truncated,
+          ));
         }
       },
       cancelOnError: true,

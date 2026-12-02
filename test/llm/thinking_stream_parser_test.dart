@@ -4,58 +4,66 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('ThinkingStreamParser', () {
-    test('extracts structured reasoning from reasoning_content, reasoning, thought',
-        () {
-      expect(
-        ThinkingStreamParser.extractStructuredReasoning(
-          <String, dynamic>{'reasoning_content': 'step 1'},
-        ),
-        'step 1',
-      );
-      expect(
-        ThinkingStreamParser.extractStructuredReasoning(
-          <String, dynamic>{'reasoning': 'step 2'},
-        ),
-        'step 2',
-      );
-      expect(
-        ThinkingStreamParser.extractStructuredReasoning(
-          <String, dynamic>{'thought': 'step 3'},
-        ),
-        'step 3',
-      );
-      expect(
-        ThinkingStreamParser.extractStructuredReasoning(
-          <String, dynamic>{'content': 'answer'},
-        ),
-        isNull,
-      );
-    });
+    test(
+      'extracts structured reasoning from reasoning_content, reasoning, thought',
+      () {
+        expect(
+          ThinkingStreamParser.extractStructuredReasoning(<String, dynamic>{
+            'reasoning_content': 'step 1',
+          }),
+          'step 1',
+        );
+        expect(
+          ThinkingStreamParser.extractStructuredReasoning(<String, dynamic>{
+            'reasoning': 'step 2',
+          }),
+          'step 2',
+        );
+        expect(
+          ThinkingStreamParser.extractStructuredReasoning(<String, dynamic>{
+            'thought': 'step 3',
+          }),
+          'step 3',
+        );
+        expect(
+          ThinkingStreamParser.extractStructuredReasoning(<String, dynamic>{
+            'content': 'answer',
+          }),
+          isNull,
+        );
+      },
+    );
 
-    test('tracks duration across structured thinking followed by visible content',
-        () {
-      var clockMs = 1000;
-      final parser = ThinkingStreamParser(nowMs: () => clockMs);
+    test(
+      'tracks duration across structured thinking followed by visible content',
+      () {
+        var clockMs = 1000;
+        final parser = ThinkingStreamParser(nowMs: () => clockMs);
 
-      final e1 = parser.addDelta(reasoning: 'First thought. ', content: '');
-      expect(e1, const <LlmStreamEvent>[ThinkingDeltaEvent('First thought. ')]);
-      expect(parser.isThinking, isTrue);
+        final e1 = parser.addDelta(reasoning: 'First thought. ', content: '');
+        expect(e1, const <LlmStreamEvent>[
+          ThinkingDeltaEvent('First thought. '),
+        ]);
+        expect(parser.isThinking, isTrue);
 
-      clockMs = 1650;
-      final e2 = parser.addDelta(reasoning: 'Second thought.');
-      expect(e2, const <LlmStreamEvent>[ThinkingDeltaEvent('Second thought.')]);
-      expect(parser.thinkingDurationMs, 650);
+        clockMs = 1650;
+        final e2 = parser.addDelta(reasoning: 'Second thought.');
+        expect(e2, const <LlmStreamEvent>[
+          ThinkingDeltaEvent('Second thought.'),
+        ]);
+        expect(parser.thinkingDurationMs, 650);
 
-      clockMs = 2200;
-      final e3 = parser.addDelta(content: 'Final answer.');
-      expect(e3, const <LlmStreamEvent>[ContentDeltaEvent('Final answer.')]);
-      expect(parser.isThinking, isFalse);
-      expect(parser.thinkingDurationMs, 1200);
+        clockMs = 2200;
+        final e3 = parser.addDelta(content: 'Final answer.');
+        expect(e3, const <LlmStreamEvent>[ContentDeltaEvent('Final answer.')]);
+        expect(parser.isThinking, isFalse);
+        expect(parser.thinkingDurationMs, 1200);
 
-      // Duration remains frozen after thinking ends.
-      clockMs = 5000;
-      expect(parser.thinkingDurationMs, 1200);
-    });
+        // Duration remains frozen after thinking ends.
+        clockMs = 5000;
+        expect(parser.thinkingDurationMs, 1200);
+      },
+    );
 
     test('parses inline <think> tags split across chunks', () {
       var clockMs = 100;
@@ -90,45 +98,58 @@ void main() {
       expect(content, 'hello');
     });
 
-    test('parses <thought> and <reasoning> tags 1 character at a time (case-insensitive)',
-        () {
-      const fullInput =
-          'Prefix <THOUGHT>deep plan</Thought> mid <Reasoning>step A & B</REASONING> suffix';
-      final parser = ThinkingStreamParser(nowMs: () => 0);
+    test(
+      'parses <thought> and <reasoning> tags 1 character at a time (case-insensitive)',
+      () {
+        const fullInput =
+            'Prefix <THOUGHT>deep plan</Thought> mid <Reasoning>step A & B</REASONING> suffix';
+        final parser = ThinkingStreamParser(nowMs: () => 0);
 
-      final events = <LlmStreamEvent>[];
-      for (var i = 0; i < fullInput.length; i++) {
-        events.addAll(parser.addContent(fullInput[i]));
-      }
-      events.addAll(parser.flush());
+        final events = <LlmStreamEvent>[];
+        for (var i = 0; i < fullInput.length; i++) {
+          events.addAll(parser.addContent(fullInput[i]));
+        }
+        events.addAll(parser.flush());
 
-      final thinking =
-          events.whereType<ThinkingDeltaEvent>().map((e) => e.delta).join();
-      final content =
-          events.whereType<ContentDeltaEvent>().map((e) => e.delta).join();
+        final thinking = events
+            .whereType<ThinkingDeltaEvent>()
+            .map((e) => e.delta)
+            .join();
+        final content = events
+            .whereType<ContentDeltaEvent>()
+            .map((e) => e.delta)
+            .join();
 
-      expect(thinking, 'deep planstep A & B');
-      expect(content, 'Prefix  mid  suffix');
-    });
+        expect(thinking, 'deep planstep A & B');
+        expect(content, 'Prefix  mid  suffix');
+      },
+    );
 
-    test('preserves ordinary angle brackets and Unicode characters cleanly',
-        () {
-      const input = 'İstanbul: a < b && x < 5 <think>check 1 < 2</think> <div>ok</div>';
-      final parser = ThinkingStreamParser(nowMs: () => 0);
+    test(
+      'preserves ordinary angle brackets and Unicode characters cleanly',
+      () {
+        const input =
+            'İstanbul: a < b && x < 5 <think>check 1 < 2</think> <div>ok</div>';
+        final parser = ThinkingStreamParser(nowMs: () => 0);
 
-      final events = <LlmStreamEvent>[
-        ...parser.addContent(input),
-        ...parser.flush(),
-      ];
+        final events = <LlmStreamEvent>[
+          ...parser.addContent(input),
+          ...parser.flush(),
+        ];
 
-      final thinking =
-          events.whereType<ThinkingDeltaEvent>().map((e) => e.delta).join();
-      final content =
-          events.whereType<ContentDeltaEvent>().map((e) => e.delta).join();
+        final thinking = events
+            .whereType<ThinkingDeltaEvent>()
+            .map((e) => e.delta)
+            .join();
+        final content = events
+            .whereType<ContentDeltaEvent>()
+            .map((e) => e.delta)
+            .join();
 
-      expect(thinking, 'check 1 < 2');
-      expect(content, 'İstanbul: a < b && x < 5  <div>ok</div>');
-    });
+        expect(thinking, 'check 1 < 2');
+        expect(content, 'İstanbul: a < b && x < 5  <div>ok</div>');
+      },
+    );
 
     test('flushes partial tag prefixes safely on stream end', () {
       final parserOutside = ThinkingStreamParser(nowMs: () => 0);

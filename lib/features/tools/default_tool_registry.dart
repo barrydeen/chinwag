@@ -16,7 +16,8 @@ class DefaultToolRegistry implements ToolRegistry {
     http.Client? httpClient,
     DateTime Function()? nowProvider,
   }) {
-    final resolvedTools = tools ??
+    final resolvedTools =
+        tools ??
         <AgentTool>[
           WebSearchTool(httpClient: httpClient),
           FetchWebpageTool(httpClient: httpClient),
@@ -32,8 +33,8 @@ class DefaultToolRegistry implements ToolRegistry {
 
   @override
   List<ToolDefinition> get definitions => List<ToolDefinition>.unmodifiable(
-        _toolsByName.values.map((tool) => tool.definition),
-      );
+    _toolsByName.values.map((tool) => tool.definition),
+  );
 
   @override
   AgentTool? findTool(String name) => _toolsByName[name];
@@ -104,15 +105,9 @@ class DefaultToolRegistry implements ToolRegistry {
           error: null,
         );
       }
-      return (
-        arguments: <String, dynamic>{},
-        error: 'Expected a JSON object.',
-      );
+      return (arguments: <String, dynamic>{}, error: 'Expected a JSON object.');
     } on FormatException catch (e) {
-      return (
-        arguments: <String, dynamic>{},
-        error: e.message,
-      );
+      return (arguments: <String, dynamic>{}, error: e.message);
     }
   }
 }

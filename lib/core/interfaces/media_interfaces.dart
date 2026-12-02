@@ -58,12 +58,12 @@ class VideoExtractionResult {
 
   @override
   int get hashCode => Object.hash(
-        durationMs,
-        width,
-        height,
-        thumbnailPath,
-        Object.hashAll(framePaths),
-      );
+    durationMs,
+    width,
+    height,
+    thumbnailPath,
+    Object.hashAll(framePaths),
+  );
 }
 
 /// Platform channel abstraction for Android native PDF & video processing.

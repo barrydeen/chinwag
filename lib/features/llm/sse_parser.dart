@@ -6,11 +6,7 @@ import 'package:flutter/foundation.dart';
 /// A single decoded Server-Sent Events (SSE) frame.
 @immutable
 class SseEvent {
-  const SseEvent({
-    this.event,
-    required this.data,
-    this.id,
-  });
+  const SseEvent({this.event, required this.data, this.id});
 
   final String? event;
   final String data;
@@ -133,10 +129,7 @@ class SseParser {
               data: value,
               id: eventId,
             );
-            return <SseEvent>[
-              ?previous,
-              doneEvent,
-            ];
+            return <SseEvent>[?previous, doneEvent];
           }
           dataLines.add(value);
         case 'event':
@@ -159,21 +152,21 @@ class SseParser {
       var index = 0;
       if (pendingCarriageReturn) {
         pendingCarriageReturn = false;
-        if (chunk.codeUnitAt(0) == 0x0A /* \n */) {
+        if (chunk.codeUnitAt(0) == 0x0A /* \n */ ) {
           index = 1;
         }
       }
 
       for (; index < chunk.length; index++) {
         final codeUnit = chunk.codeUnitAt(index);
-        if (codeUnit == 0x0A /* \n */) {
+        if (codeUnit == 0x0A /* \n */ ) {
           final events = processLine(lineBuffer.toString());
           lineBuffer.clear();
           for (final event in events) {
             if (stopOnDone && event.isDone) return;
             yield event;
           }
-        } else if (codeUnit == 0x0D /* \r */) {
+        } else if (codeUnit == 0x0D /* \r */ ) {
           final events = processLine(lineBuffer.toString());
           lineBuffer.clear();
           for (final event in events) {
@@ -181,7 +174,7 @@ class SseParser {
             yield event;
           }
           if (index + 1 < chunk.length &&
-              chunk.codeUnitAt(index + 1) == 0x0A /* \n */) {
+              chunk.codeUnitAt(index + 1) == 0x0A /* \n */ ) {
             index++;
           } else if (index + 1 == chunk.length) {
             pendingCarriageReturn = true;

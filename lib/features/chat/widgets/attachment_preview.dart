@@ -52,9 +52,11 @@ class AttachmentPreviewStrip extends StatelessWidget {
               attachment: attachment,
               compact: compact,
               onTap: () => showAttachmentPreviewModal(context, attachment),
-              onRemove:
-                  onRemove != null ? () => onRemove!(attachment.id) : null,
-              onToggleRawVideo: onToggleRawVideo != null &&
+              onRemove: onRemove != null
+                  ? () => onRemove!(attachment.id)
+                  : null,
+              onToggleRawVideo:
+                  onToggleRawVideo != null &&
                       attachment.type == AttachmentType.video
                   ? () => onToggleRawVideo!(attachment.id)
                   : null,
@@ -101,10 +103,7 @@ class AttachmentThumbnailTile extends StatelessWidget {
     return Stack(
       clipBehavior: Clip.none,
       children: <Widget>[
-        GestureDetector(
-          onTap: onTap,
-          child: content,
-        ),
+        GestureDetector(onTap: onTap, child: content),
         if (onRemove != null)
           Positioned(
             top: -5,
@@ -149,10 +148,8 @@ class AttachmentThumbnailTile extends StatelessWidget {
           ? Image.file(
               file,
               fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => _mediaPlaceholder(
-                colors,
-                Icons.image_outlined,
-              ),
+              errorBuilder: (_, _, _) =>
+                  _mediaPlaceholder(colors, Icons.image_outlined),
             )
           : _mediaPlaceholder(colors, Icons.image_outlined),
     );
@@ -180,10 +177,8 @@ class AttachmentThumbnailTile extends StatelessWidget {
             Image.file(
               file,
               fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => _mediaPlaceholder(
-                colors,
-                Icons.videocam_outlined,
-              ),
+              errorBuilder: (_, _, _) =>
+                  _mediaPlaceholder(colors, Icons.videocam_outlined),
             )
           else
             _mediaPlaceholder(colors, Icons.videocam_outlined),
@@ -299,10 +294,7 @@ class AttachmentThumbnailTile extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: ChinwagTheme.tabularStyle(
-                    TextStyle(
-                      fontSize: 11,
-                      color: colors.inkMuted,
-                    ),
+                    TextStyle(fontSize: 11, color: colors.inkMuted),
                   ),
                 ),
               ],
@@ -314,9 +306,7 @@ class AttachmentThumbnailTile extends StatelessWidget {
   }
 
   Widget _mediaPlaceholder(ChinwagColors colors, IconData icon) {
-    return Center(
-      child: Icon(icon, size: 22, color: colors.inkMuted),
-    );
+    return Center(child: Icon(icon, size: 22, color: colors.inkMuted));
   }
 }
 
@@ -389,9 +379,7 @@ class _AttachmentPreviewModal extends StatelessWidget {
     return InteractiveViewer(
       minScale: 0.8,
       maxScale: 4.0,
-      child: Center(
-        child: Image.file(file, fit: BoxFit.contain),
-      ),
+      child: Center(child: Image.file(file, fit: BoxFit.contain)),
     );
   }
 
@@ -541,11 +529,7 @@ class _AttachmentPreviewModal extends StatelessWidget {
             ),
             child: SelectableText(
               extracted,
-              style: TextStyle(
-                fontSize: 13.5,
-                height: 1.55,
-                color: colors.ink,
-              ),
+              style: TextStyle(fontSize: 13.5, height: 1.55, color: colors.ink),
             ),
           )
         else

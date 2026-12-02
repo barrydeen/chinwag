@@ -26,8 +26,8 @@ class DuckDuckGoSearchClient implements WebSearchService {
   DuckDuckGoSearchClient({
     http.Client? httpClient,
     this._timeout = const Duration(seconds: 12),
-  })  : _client = httpClient ?? http.Client(),
-        _ownsClient = httpClient == null;
+  }) : _client = httpClient ?? http.Client(),
+       _ownsClient = httpClient == null;
 
   static const String defaultUserAgent =
       'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 '
@@ -143,7 +143,8 @@ class DuckDuckGoSearchClient implements WebSearchService {
         continue;
       }
 
-      final link = container.querySelector('a.result__a') ??
+      final link =
+          container.querySelector('a.result__a') ??
           container.querySelector('.result__title a');
       if (link == null) continue;
 
@@ -159,13 +160,7 @@ class DuckDuckGoSearchClient implements WebSearchService {
       final snippetEl = container.querySelector('.result__snippet');
       final snippet = snippetEl == null ? '' : _normalizeText(snippetEl.text);
 
-      results.add(
-        ToolSource(
-          title: title,
-          url: resolvedUrl,
-          snippet: snippet,
-        ),
-      );
+      results.add(ToolSource(title: title, url: resolvedUrl, snippet: snippet));
     }
 
     return List<ToolSource>.unmodifiable(results);
@@ -194,13 +189,7 @@ class DuckDuckGoSearchClient implements WebSearchService {
       if (title.isEmpty) continue;
 
       final snippet = _findLiteSnippetForLink(link);
-      results.add(
-        ToolSource(
-          title: title,
-          url: resolvedUrl,
-          snippet: snippet,
-        ),
-      );
+      results.add(ToolSource(title: title, url: resolvedUrl, snippet: snippet));
     }
 
     return List<ToolSource>.unmodifiable(results);
@@ -261,7 +250,8 @@ class DuckDuckGoSearchClient implements WebSearchService {
       if (sibling.querySelector('a.result-link') != null) {
         break;
       }
-      final snippetEl = sibling.querySelector('.result-snippet') ??
+      final snippetEl =
+          sibling.querySelector('.result-snippet') ??
           (sibling.classes.contains('result-snippet') ? sibling : null);
       if (snippetEl != null) {
         return _normalizeText(snippetEl.text);

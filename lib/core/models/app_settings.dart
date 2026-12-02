@@ -104,13 +104,13 @@ class AppSettings {
     final resolvedAuxEndpointId = clearAuxModel
         ? null
         : (identical(auxEndpointId, _unset)
-            ? this.auxEndpointId
-            : auxEndpointId as String?);
+              ? this.auxEndpointId
+              : auxEndpointId as String?);
     final resolvedAuxModelId = clearAuxModel
         ? null
         : (identical(auxModelId, _unset)
-            ? this.auxModelId
-            : auxModelId as String?);
+              ? this.auxModelId
+              : auxModelId as String?);
 
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -165,8 +165,7 @@ class AppSettings {
           (values['default_tools_enabled'] ?? 'true') == 'true',
       imageMaxDimension:
           int.tryParse(values['image_max_dimension'] ?? '') ?? 1536,
-      imageJpegQuality:
-          int.tryParse(values['image_jpeg_quality'] ?? '') ?? 82,
+      imageJpegQuality: int.tryParse(values['image_jpeg_quality'] ?? '') ?? 82,
       videoMaxFrames: int.tryParse(values['video_max_frames'] ?? '') ?? 6,
       videoSendRawDefault:
           (values['video_send_raw_default'] ?? 'false') == 'true',
@@ -202,18 +201,18 @@ class AppSettings {
 
   @override
   int get hashCode => Object.hash(
-        themeMode,
-        searxngBaseUrl,
-        defaultToolsEnabled,
-        imageMaxDimension,
-        imageJpegQuality,
-        videoMaxFrames,
-        videoSendRawDefault,
-        defaultSystemPrompt,
-        auxEndpointId,
-        auxModelId,
-        memoryEnabled,
-        memoryMaxChars,
-        followUpsEnabled,
-      );
+    themeMode,
+    searxngBaseUrl,
+    defaultToolsEnabled,
+    imageMaxDimension,
+    imageJpegQuality,
+    videoMaxFrames,
+    videoSendRawDefault,
+    defaultSystemPrompt,
+    auxEndpointId,
+    auxModelId,
+    memoryEnabled,
+    memoryMaxChars,
+    followUpsEnabled,
+  );
 }

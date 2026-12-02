@@ -11,7 +11,10 @@ import 'thinking_block.dart';
 import 'tool_call_card.dart';
 
 /// Formats tokens-per-second cleanly with `~` prefix when estimated.
-String formatTokensPerSecond(double? tokensPerSecond, {required bool estimated}) {
+String formatTokensPerSecond(
+  double? tokensPerSecond, {
+  required bool estimated,
+}) {
   if (tokensPerSecond == null || tokensPerSecond <= 0) return '';
   final prefix = estimated ? '~' : '';
   return '$prefix${tokensPerSecond.toStringAsFixed(1)} tok/s';
@@ -108,8 +111,7 @@ class _MessageBubbleState extends State<MessageBubble> {
             children: <Widget>[
               if (widget.attachments.isNotEmpty) ...<Widget>[
                 AttachmentPreviewStrip(attachments: widget.attachments),
-                if (widget.content.trim().isNotEmpty)
-                  const SizedBox(height: 8),
+                if (widget.content.trim().isNotEmpty) const SizedBox(height: 8),
               ],
               if (widget.content.trim().isNotEmpty)
                 Container(
@@ -140,14 +142,16 @@ class _MessageBubbleState extends State<MessageBubble> {
 
   Widget _buildAssistantEditorial(BuildContext context) {
     final colors = context.chinwag;
-    final showThinking = widget.isThinking ||
+    final showThinking =
+        widget.isThinking ||
         (widget.thinkingContent != null &&
             widget.thinkingContent!.trim().isNotEmpty);
     final speedLabel = formatTokensPerSecond(
       widget.tokensPerSecond,
       estimated: widget.tokensEstimated,
     );
-    final hasFooterInfo = widget.showFooter &&
+    final hasFooterInfo =
+        widget.showFooter &&
         ((widget.modelLabel != null && widget.modelLabel!.isNotEmpty) ||
             speedLabel.isNotEmpty ||
             (!widget.isStreaming && widget.content.trim().isNotEmpty) ||
@@ -185,10 +189,7 @@ class _MessageBubbleState extends State<MessageBubble> {
               ),
             ),
           if (widget.content.isNotEmpty)
-            MarkdownView(
-              data: widget.content,
-              onTapUrl: widget.onOpenUrl,
-            )
+            MarkdownView(data: widget.content, onTapUrl: widget.onOpenUrl)
           else if (widget.isStreaming &&
               !showThinking &&
               widget.toolCalls.isEmpty)
@@ -237,10 +238,7 @@ class _MessageBubbleState extends State<MessageBubble> {
                       widget.modelLabel!,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: colors.inkMuted,
-                      ),
+                      style: TextStyle(fontSize: 11.5, color: colors.inkMuted),
                     ),
                   ),
                 ],
