@@ -8,7 +8,7 @@ import 'fetch_webpage_tool.dart';
 import 'get_current_time_tool.dart';
 import 'web_search_tool.dart';
 
-/// Default [ToolRegistry] exposing Firth's built-in client-side tools
+/// Default [ToolRegistry] exposing Chinwag's built-in client-side tools
 /// (`web_search`, `fetch_webpage`, `get_current_time`).
 class DefaultToolRegistry implements ToolRegistry {
   DefaultToolRegistry({

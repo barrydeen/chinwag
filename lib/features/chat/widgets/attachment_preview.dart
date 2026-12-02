@@ -85,7 +85,7 @@ class AttachmentThumbnailTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.firth;
+    final colors = context.chinwag;
     final tileHeight = compact ? 58.0 : 72.0;
 
     Widget content;
@@ -131,7 +131,7 @@ class AttachmentThumbnailTile extends StatelessWidget {
     );
   }
 
-  Widget _buildImageBox(FirthColors colors, double size) {
+  Widget _buildImageBox(ChinwagColors colors, double size) {
     final path = attachment.thumbnailPath ?? attachment.filePath;
     final file = File(path);
     final exists = path.isNotEmpty && file.existsSync();
@@ -158,7 +158,7 @@ class AttachmentThumbnailTile extends StatelessWidget {
     );
   }
 
-  Widget _buildVideoBox(FirthColors colors, double size) {
+  Widget _buildVideoBox(ChinwagColors colors, double size) {
     final thumbPath = attachment.thumbnailPath;
     final file = thumbPath != null ? File(thumbPath) : null;
     final exists =
@@ -213,7 +213,7 @@ class AttachmentThumbnailTile extends StatelessWidget {
               ),
               child: Text(
                 formatDurationMs(attachment.durationMs),
-                style: FirthTheme.tabularStyle(
+                style: ChinwagTheme.tabularStyle(
                   const TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w500,
@@ -255,7 +255,7 @@ class AttachmentThumbnailTile extends StatelessWidget {
     );
   }
 
-  Widget _buildPdfChip(FirthColors colors, double height) {
+  Widget _buildPdfChip(ChinwagColors colors, double height) {
     final pageLabel = attachment.pageCount != null
         ? '${attachment.pageCount}p'
         : formatFileSize(attachment.fileSizeBytes);
@@ -298,7 +298,7 @@ class AttachmentThumbnailTile extends StatelessWidget {
                   'PDF · $pageLabel',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: FirthTheme.tabularStyle(
+                  style: ChinwagTheme.tabularStyle(
                     TextStyle(
                       fontSize: 11,
                       color: colors.inkMuted,
@@ -313,7 +313,7 @@ class AttachmentThumbnailTile extends StatelessWidget {
     );
   }
 
-  Widget _mediaPlaceholder(FirthColors colors, IconData icon) {
+  Widget _mediaPlaceholder(ChinwagColors colors, IconData icon) {
     return Center(
       child: Icon(icon, size: 22, color: colors.inkMuted),
     );
@@ -339,7 +339,7 @@ class _AttachmentPreviewModal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.firth;
+    final colors = context.chinwag;
     return Dialog.fullscreen(
       backgroundColor: colors.scaffold,
       child: Scaffold(
@@ -366,7 +366,7 @@ class _AttachmentPreviewModal extends StatelessWidget {
     );
   }
 
-  Widget _buildImagePreview(FirthColors colors) {
+  Widget _buildImagePreview(ChinwagColors colors) {
     final file = File(attachment.filePath);
     final exists = attachment.filePath.isNotEmpty && file.existsSync();
 
@@ -395,7 +395,7 @@ class _AttachmentPreviewModal extends StatelessWidget {
     );
   }
 
-  Widget _buildVideoPreview(FirthColors colors) {
+  Widget _buildVideoPreview(ChinwagColors colors) {
     final thumbPath = attachment.thumbnailPath;
     final thumbFile = thumbPath != null ? File(thumbPath) : null;
     final thumbExists =
@@ -440,7 +440,7 @@ class _AttachmentPreviewModal extends StatelessWidget {
                     ),
                     child: Text(
                       formatDurationMs(attachment.durationMs),
-                      style: FirthTheme.tabularStyle(
+                      style: ChinwagTheme.tabularStyle(
                         const TextStyle(
                           fontSize: 12,
                           color: Colors.white,
@@ -507,7 +507,7 @@ class _AttachmentPreviewModal extends StatelessWidget {
     );
   }
 
-  Widget _buildPdfPreview(FirthColors colors) {
+  Widget _buildPdfPreview(ChinwagColors colors) {
     final pageText = attachment.pageCount != null
         ? '${attachment.pageCount} pages'
         : 'PDF document';

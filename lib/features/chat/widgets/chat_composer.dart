@@ -82,7 +82,7 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
       context: context,
       showDragHandle: true,
       builder: (sheetContext) {
-        final colors = sheetContext.firth;
+        final colors = sheetContext.chinwag;
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -160,7 +160,7 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.firth;
+    final colors = context.chinwag;
     final canSend = !widget.isProcessingAttachment &&
         (_hasText || widget.pendingAttachments.isNotEmpty);
 
@@ -262,7 +262,7 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
                         color: colors.ink,
                       ),
                       decoration: InputDecoration(
-                        hintText: 'Message Firth',
+                        hintText: 'Message Chinwag',
                         hintStyle: TextStyle(
                           fontSize: 15,
                           color: colors.inkMuted,
@@ -334,7 +334,7 @@ class _AttachSheetOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.firth;
+    final colors = context.chinwag;
     return ListTile(
       dense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 6),

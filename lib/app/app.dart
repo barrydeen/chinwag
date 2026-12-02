@@ -6,9 +6,9 @@ import '../features/chat/chat_screen.dart';
 import 'providers.dart';
 import 'theme.dart';
 
-/// Root widget for Firth.
-class FirthApp extends ConsumerWidget {
-  const FirthApp({super.key});
+/// Root widget for Chinwag.
+class ChinwagApp extends ConsumerWidget {
+  const ChinwagApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -17,11 +17,11 @@ class FirthApp extends ConsumerWidget {
         settingsAsync.valueOrNull?.themeMode ?? AppThemeMode.system;
 
     return MaterialApp(
-      title: 'Firth',
+      title: 'Chinwag',
       debugShowCheckedModeBanner: false,
-      theme: FirthTheme.light(),
-      darkTheme: FirthTheme.dark(),
-      themeMode: FirthTheme.toFlutterThemeMode(appThemeMode),
+      theme: ChinwagTheme.light(),
+      darkTheme: ChinwagTheme.dark(),
+      themeMode: ChinwagTheme.toFlutterThemeMode(appThemeMode),
       home: const ChatScreen(),
     );
   }

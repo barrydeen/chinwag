@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "dev.firth.app"
+    namespace = "dev.chinwag.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,7 +15,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "dev.firth.app"
+        applicationId = "dev.chinwag.app"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

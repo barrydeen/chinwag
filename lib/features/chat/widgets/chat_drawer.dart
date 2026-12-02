@@ -84,7 +84,7 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
       context: context,
       showDragHandle: true,
       builder: (sheetContext) {
-        final colors = sheetContext.firth;
+        final colors = sheetContext.chinwag;
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -130,7 +130,7 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.firth;
+    final colors = context.chinwag;
     final conversationsAsync = ref.watch(conversationsProvider);
     final activeConversationId =
         ref.watch(activeChatProvider).valueOrNull?.conversation?.id;
@@ -152,16 +152,20 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
                 padding: const EdgeInsets.fromLTRB(18, 14, 12, 10),
                 child: Row(
                   children: <Widget>[
-                    Text(
-                      'Firth',
-                      style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w500,
-                        letterSpacing: -0.4,
-                        color: colors.ink,
+                    Expanded(
+                      child: Text(
+                        'Chinwag',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w500,
+                          letterSpacing: -0.4,
+                          color: colors.ink,
+                        ),
                       ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 8),
                     TextButton.icon(
                       key: const Key('drawer_new_chat_button'),
                       onPressed: () {

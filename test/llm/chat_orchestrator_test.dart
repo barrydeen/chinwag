@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:firth/core/interfaces/interfaces.dart';
-import 'package:firth/core/models/models.dart';
-import 'package:firth/features/llm/llm.dart';
+import 'package:chinwag/core/interfaces/interfaces.dart';
+import 'package:chinwag/core/models/models.dart';
+import 'package:chinwag/features/llm/llm.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _InMemoryEndpointRepo implements EndpointRepository {

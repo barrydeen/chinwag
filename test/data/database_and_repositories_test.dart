@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:firth/core/models/models.dart';
-import 'package:firth/data/data.dart';
+import 'package:chinwag/core/models/models.dart';
+import 'package:chinwag/data/data.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -63,7 +63,7 @@ void main() {
     test('migrates v1 database to v2 preserving rows and adding follow_ups_json',
         () async {
       final tempDir =
-          await Directory.systemTemp.createTemp('firth_v1_migrate_test_');
+          await Directory.systemTemp.createTemp('chinwag_v1_migrate_test_');
       addTearDown(() async {
         if (await tempDir.exists()) {
           await tempDir.delete(recursive: true);
@@ -221,14 +221,14 @@ void main() {
 
     test('file-backed database enables WAL mode and persists across reopen',
         () async {
-      final tempDir = await Directory.systemTemp.createTemp('firth_db_test_');
+      final tempDir = await Directory.systemTemp.createTemp('chinwag_db_test_');
       addTearDown(() async {
         if (await tempDir.exists()) {
           await tempDir.delete(recursive: true);
         }
       });
 
-      final dbPath = p.join(tempDir.path, 'firth_test.db');
+      final dbPath = p.join(tempDir.path, 'chinwag_test.db');
       final db1 = AppDatabase(
         databaseFactory: databaseFactoryFfi,
         databasePath: dbPath,
@@ -831,7 +831,7 @@ void main() {
     test(
         'deleteConversation cleans up real local attachment files and ignores missing ones',
         () async {
-      final tempDir = await Directory.systemTemp.createTemp('firth_att_test_');
+      final tempDir = await Directory.systemTemp.createTemp('chinwag_att_test_');
       addTearDown(() async {
         if (await tempDir.exists()) {
           await tempDir.delete(recursive: true);
@@ -1220,7 +1220,7 @@ void main() {
     late FileMemoryRepository repo;
 
     setUp(() async {
-      tempDir = await Directory.systemTemp.createTemp('firth_memory_test_');
+      tempDir = await Directory.systemTemp.createTemp('chinwag_memory_test_');
       repo = FileMemoryRepository(
         baseDirectoryProvider: () async => tempDir,
       );

@@ -1,8 +1,8 @@
 import 'dart:io';
 
-import 'package:firth/core/interfaces/interfaces.dart';
-import 'package:firth/core/models/models.dart';
-import 'package:firth/features/media/media.dart';
+import 'package:chinwag/core/interfaces/interfaces.dart';
+import 'package:chinwag/core/models/models.dart';
+import 'package:chinwag/features/media/media.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
@@ -74,7 +74,7 @@ void main() {
   late LocalAttachmentStorage storage;
 
   setUp(() async {
-    tempRoot = await Directory.systemTemp.createTemp('firth_media_test_');
+    tempRoot = await Directory.systemTemp.createTemp('chinwag_media_test_');
     appDocsDir = await Directory(p.join(tempRoot.path, 'docs')).create();
     sourceDir = await Directory(p.join(tempRoot.path, 'src')).create();
     storage = LocalAttachmentStorage(
@@ -91,7 +91,7 @@ void main() {
   group('LocalAttachmentStorage', () {
     test('creates sanitized attachment dir, copies file, and cleans up safely', () async {
       final srcFile = File(p.join(sourceDir.path, 'notes.txt'));
-      await srcFile.writeAsString('hello firth');
+      await srcFile.writeAsString('hello chinwag');
 
       final copiedPath = await storage.copyFileToAttachmentDir(
         '../escape/att_01',
@@ -100,7 +100,7 @@ void main() {
       );
 
       expect(p.isWithin(appDocsDir.path, copiedPath), isTrue);
-      expect(await File(copiedPath).readAsString(), 'hello firth');
+      expect(await File(copiedPath).readAsString(), 'hello chinwag');
 
       await storage.deleteAttachmentFiles(<String>[copiedPath]);
       expect(await File(copiedPath).exists(), isFalse);
@@ -207,7 +207,7 @@ void main() {
 
       final fakeBridge = _FakeNativeMediaBridge()
         ..pdfResult = const PdfExtractionResult(
-          text: 'Firth Specification Document',
+          text: 'Chinwag Specification Document',
           pageCount: 5,
           truncated: true,
         );
@@ -229,7 +229,7 @@ void main() {
       expect(attachment.fileName, 'spec.pdf');
       expect(attachment.pageCount, 5);
       expect(attachment.fileSizeBytes, 8);
-      expect(attachment.extractedText, contains('Firth Specification Document'));
+      expect(attachment.extractedText, contains('Chinwag Specification Document'));
       expect(attachment.extractedText, contains('truncated'));
       expect(fakeBridge.lastPdfPath, attachment.filePath);
       expect(await File(attachment.filePath).exists(), isTrue);

@@ -1,4 +1,4 @@
-package dev.firth.app
+package dev.chinwag.app
 
 import android.content.Context
 import android.graphics.Bitmap

@@ -46,7 +46,7 @@ class _ThinkingBlockState extends State<ThinkingBlock> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.firth;
+    final colors = context.chinwag;
     final hasContent = widget.text.trim().isNotEmpty;
 
     return Padding(
@@ -84,7 +84,7 @@ class _ThinkingBlockState extends State<ThinkingBlock> {
                   ],
                   Text(
                     _formatLabel(),
-                    style: FirthTheme.tabularStyle(
+                    style: ChinwagTheme.tabularStyle(
                       TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w500,

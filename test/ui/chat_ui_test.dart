@@ -1,10 +1,10 @@
 import 'dart:async';
 
-import 'package:firth/app/app.dart';
-import 'package:firth/app/providers.dart';
-import 'package:firth/core/interfaces/interfaces.dart';
-import 'package:firth/core/models/models.dart';
-import 'package:firth/features/chat/widgets/message_bubble.dart';
+import 'package:chinwag/app/app.dart';
+import 'package:chinwag/app/providers.dart';
+import 'package:chinwag/core/interfaces/interfaces.dart';
+import 'package:chinwag/core/models/models.dart';
+import 'package:chinwag/features/chat/widgets/message_bubble.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -593,14 +593,14 @@ Widget buildTestApp({
       chatOrchestratorProvider.overrideWithValue(orchestrator),
       mediaPickerProvider.overrideWithValue(mediaPicker ?? FakeMediaPicker()),
     ],
-    child: const FirthApp(),
+    child: const ChinwagApp(),
   );
 }
 
 void main() {
   final t0 = DateTime.utc(2026, 3, 1, 12, 0);
 
-  testWidgets('empty state shows Firth wordmark and endpoint onboarding',
+  testWidgets('empty state shows Chinwag wordmark and endpoint onboarding',
       (tester) async {
     final endpointRepo = FakeEndpointRepository();
     final convRepo = FakeConversationRepository();
@@ -621,7 +621,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Firth'), findsOneWidget);
+    expect(find.text('Chinwag'), findsOneWidget);
     expect(find.text('Add an endpoint'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('empty_add_endpoint_button')));
@@ -1348,7 +1348,7 @@ void main() {
     final settingsRepo = FakeSettingsRepository();
     final memoryRepo = FakeMemoryRepository(
       initialContent: '- Prefers dark mode',
-      filePath: '/home/user/.local/share/firth/memory.md',
+      filePath: '/home/user/.local/share/chinwag/memory.md',
     );
 
     await tester.pumpWidget(
@@ -1424,7 +1424,7 @@ void main() {
 
     expect(find.text('19 / 500 chars'), findsOneWidget);
     expect(
-      find.text('/home/user/.local/share/firth/memory.md'),
+      find.text('/home/user/.local/share/chinwag/memory.md'),
       findsOneWidget,
     );
 
@@ -1498,7 +1498,7 @@ void main() {
 
     await tester.enterText(
       find.byKey(const Key('chat_input_field')),
-      'Check Firth release notes and current time',
+      'Check Chinwag release notes and current time',
     );
     await tester.pump();
     await tester.tap(find.byKey(const Key('send_or_stop_button')));
@@ -1508,7 +1508,7 @@ void main() {
       id: 'msg-u1',
       conversationId: 'conv-1',
       role: MessageRole.user,
-      content: 'Check Firth release notes and current time',
+      content: 'Check Chinwag release notes and current time',
       createdAt: t0,
     );
     final step1Assistant = ChatMessage(
@@ -1520,7 +1520,7 @@ void main() {
         ToolCallRecord(
           id: 'call-1',
           name: 'web_search',
-          argumentsJson: '{"query":"Firth release"}',
+          argumentsJson: '{"query":"Chinwag release"}',
         ),
       ],
       endpointId: 'ep-1',
@@ -1542,9 +1542,9 @@ void main() {
           ToolCallStatus(
             id: 'call-1',
             name: 'web_search',
-            argumentsJson: '{"query":"Firth release"}',
+            argumentsJson: '{"query":"Chinwag release"}',
             isRunning: true,
-            summary: 'Searching: Firth release',
+            summary: 'Searching: Chinwag release',
           ),
         ],
         telemetry: const TokenTelemetry(
@@ -1558,7 +1558,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Searching: Firth release'), findsOneWidget);
+    expect(find.text('Searching: Chinwag release'), findsOneWidget);
     expect(find.textContaining('14.5 tok/s'), findsNothing);
     // Model name appears ONLY in the AppBar pill (not in a premature footer).
     expect(find.text('Qwen3 14B'), findsOneWidget);
@@ -1570,24 +1570,24 @@ void main() {
       toolCallId: 'call-1',
       toolName: 'web_search',
       content:
-          '{"sources":[{"title":"Firth Docs","url":"https://firth.dev/releases"}]}',
+          '{"sources":[{"title":"Chinwag Docs","url":"https://chinwag.dev/releases"}]}',
       createdAt: t0.add(const Duration(seconds: 2)),
     );
 
     // Phase 2 (live): tool finished, final generation streaming tokens.
     orchestrator.activeController!.add(
       LlmTurnUpdate(
-        contentText: 'Firth is up to date',
+        contentText: 'Chinwag is up to date',
         isThinking: false,
         activeToolCalls: const <ToolCallStatus>[
           ToolCallStatus(
             id: 'call-1',
             name: 'web_search',
-            argumentsJson: '{"query":"Firth release"}',
+            argumentsJson: '{"query":"Chinwag release"}',
             isRunning: false,
-            summary: 'Searched: Firth release',
+            summary: 'Searched: Chinwag release',
             outputText:
-                '{"sources":[{"title":"Firth Docs","url":"https://firth.dev/releases"}]}',
+                '{"sources":[{"title":"Chinwag Docs","url":"https://chinwag.dev/releases"}]}',
           ),
         ],
         telemetry: const TokenTelemetry(
@@ -1603,7 +1603,7 @@ void main() {
 
     // Tool card rendered once (not duplicated), intermediate tok/s still hidden,
     // final live streaming bubble shows live tok/s + model cleanly.
-    expect(find.text('Searched: Firth release'), findsOneWidget);
+    expect(find.text('Searched: Chinwag release'), findsOneWidget);
     expect(find.textContaining('14.5 tok/s'), findsNothing);
     expect(find.text('~51.3 tok/s'), findsOneWidget);
     expect(find.text('Qwen3 14B'), findsNWidgets(2));
@@ -1641,7 +1641,7 @@ void main() {
       id: 'msg-a3',
       conversationId: 'conv-1',
       role: MessageRole.assistant,
-      content: 'Firth is up to date as of 2026-12-02.',
+      content: 'Chinwag is up to date as of 2026-12-02.',
       endpointId: 'ep-1',
       modelId: 'qwen3:14b',
       tokensPerSecond: 48.6,
@@ -1667,9 +1667,9 @@ void main() {
     await tester.pumpAndSettle();
 
     // Both tool call cards and final answer are rendered.
-    expect(find.text('Searched: Firth release'), findsOneWidget);
+    expect(find.text('Searched: Chinwag release'), findsOneWidget);
     expect(find.text('Checked time'), findsOneWidget);
-    expect(find.text('Firth is up to date as of 2026-12-02.'), findsOneWidget);
+    expect(find.text('Chinwag is up to date as of 2026-12-02.'), findsOneWidget);
 
     // Intermediate steps' tok/s and duplicate model footers are NOT shown.
     expect(find.textContaining('14.5 tok/s'), findsNothing);

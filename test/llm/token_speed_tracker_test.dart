@@ -1,4 +1,4 @@
-import 'package:firth/features/llm/llm.dart';
+import 'package:chinwag/features/llm/llm.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _FakeStopwatch implements Stopwatch {

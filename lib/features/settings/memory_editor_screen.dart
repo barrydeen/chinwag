@@ -91,7 +91,7 @@ class _MemoryEditorScreenState extends ConsumerState<MemoryEditorScreen> {
   }
 
   Future<void> _confirmClear() async {
-    final colors = context.firth;
+    final colors = context.chinwag;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -136,7 +136,7 @@ class _MemoryEditorScreenState extends ConsumerState<MemoryEditorScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.firth;
+    final colors = context.chinwag;
     final memoryAsync = ref.watch(memoryProvider);
     final settingsAsync = ref.watch(settingsProvider);
 
@@ -204,7 +204,7 @@ class _MemoryEditorScreenState extends ConsumerState<MemoryEditorScreen> {
                 Text(
                   '${formatCharCount(currentChars)} / ${formatCharCount(maxChars)} chars',
                   key: const Key('memory_char_counter'),
-                  style: FirthTheme.tabularStyle(
+                  style: ChinwagTheme.tabularStyle(
                     TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,

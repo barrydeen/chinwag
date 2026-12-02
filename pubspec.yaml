@@ -1,5 +1,5 @@
-name: firth
-description: "Firth — a calm, minimal, local-first AI chat client for custom OpenAI-compatible endpoints."
+name: chinwag
+description: "Chinwag — a calm, minimal, local-first AI chat client for custom OpenAI-compatible endpoints."
 publish_to: 'none'
 version: 0.1.0+1
 

@@ -1,4 +1,4 @@
-import 'package:firth/features/tools/tools.dart';
+import 'package:chinwag/features/tools/tools.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -193,7 +193,7 @@ void main() {
       final client = DuckDuckGoSearchClient(httpClient: mockClient);
 
       await expectLater(
-        () => client.search('firth'),
+        () => client.search('chinwag'),
         throwsA(isA<WebSearchException>()),
       );
     });
@@ -229,8 +229,8 @@ void main() {
         'http://example.org/page',
       );
       expect(
-        DuckDuckGoSearchClient.unwrapDuckDuckGoUrl('https://firth.dev/about'),
-        'https://firth.dev/about',
+        DuckDuckGoSearchClient.unwrapDuckDuckGoUrl('https://chinwag.dev/about'),
+        'https://chinwag.dev/about',
       );
       expect(
         DuckDuckGoSearchClient.unwrapDuckDuckGoUrl(

@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:firth/core/interfaces/interfaces.dart';
-import 'package:firth/core/models/models.dart';
-import 'package:firth/features/llm/llm.dart';
+import 'package:chinwag/core/interfaces/interfaces.dart';
+import 'package:chinwag/core/models/models.dart';
+import 'package:chinwag/features/llm/llm.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -130,7 +130,7 @@ void main() {
             ToolCallRecord(
               id: 'call_1',
               name: 'web_search',
-              argumentsJson: '{"query":"firth"}',
+              argumentsJson: '{"query":"chinwag"}',
             ),
           ],
           createdAt: t0.add(const Duration(seconds: 1)),
@@ -280,7 +280,7 @@ void main() {
           const ToolCallDeltaEvent(
             index: 0,
             name: 'search',
-            argumentsDelta: '"firth"}',
+            argumentsDelta: '"chinwag"}',
           ),
         );
 
@@ -291,7 +291,7 @@ void main() {
         const ToolCallRecord(
           id: 'call_a',
           name: 'web_search',
-          argumentsJson: '{"q":"firth"}',
+          argumentsJson: '{"q":"chinwag"}',
         ),
       );
       expect(

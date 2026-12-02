@@ -81,7 +81,7 @@ void main() {
   runApp(
     ProviderScope(
       overrides: createAppOverrides(),
-      child: const FirthApp(),
+      child: const ChinwagApp(),
     ),
   );
 }

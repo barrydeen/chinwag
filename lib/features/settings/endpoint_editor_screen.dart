@@ -246,7 +246,7 @@ class _EndpointEditorScreenState extends ConsumerState<EndpointEditorScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
-        final colors = dialogContext.firth;
+        final colors = dialogContext.chinwag;
         return AlertDialog(
           title: const Text('Delete endpoint?'),
           content: Text(
@@ -276,7 +276,7 @@ class _EndpointEditorScreenState extends ConsumerState<EndpointEditorScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.firth;
+    final colors = context.chinwag;
 
     return Scaffold(
       appBar: AppBar(
@@ -587,7 +587,7 @@ class _FieldLabel extends StatelessWidget {
       style: TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.w500,
-        color: context.firth.inkSecondary,
+        color: context.chinwag.inkSecondary,
       ),
     );
   }

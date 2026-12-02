@@ -15,7 +15,7 @@ import 'widgets/follow_up_suggestions.dart';
 import 'widgets/message_bubble.dart';
 import 'widgets/model_switcher_sheet.dart';
 
-/// Main chat workspace for Firth.
+/// Main chat workspace for Chinwag.
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({super.key});
 
@@ -92,7 +92,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.firth;
+    final colors = context.chinwag;
     final endpointsAsync = ref.watch(endpointsStateProvider);
     final chatAsync = ref.watch(activeChatProvider);
 
@@ -569,7 +569,7 @@ class _ModelSwitcherPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.firth;
+    final colors = context.chinwag;
     return Material(
       color: colors.surface,
       shape: StadiumBorder(
@@ -648,7 +648,7 @@ class _EmptyChatCanvas extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.firth;
+    final colors = context.chinwag;
     final hasEndpoints = endpointsState.endpoints.isNotEmpty;
     final hasModel = activeModelLabel != null && activeModelLabel!.isNotEmpty;
 
@@ -659,7 +659,7 @@ class _EmptyChatCanvas extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Text(
-              'Firth',
+              'Chinwag',
               style: TextStyle(
                 fontSize: 30,
                 fontWeight: FontWeight.w400,
@@ -721,7 +721,7 @@ class _MemoryNoticePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.firth;
+    final colors = context.chinwag;
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
       child: Align(
@@ -794,7 +794,7 @@ class _StatusBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.firth;
+    final colors = context.chinwag;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),

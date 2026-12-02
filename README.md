@@ -1,4 +1,4 @@
-# Firth
+# Chinwag
 
 A calm, minimal, local-first Flutter Android AI chat client for custom OpenAI-compatible endpoints.
 

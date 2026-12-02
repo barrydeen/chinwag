@@ -94,7 +94,7 @@ class _MessageBubbleState extends State<MessageBubble> {
   }
 
   Widget _buildUserBubble(BuildContext context) {
-    final colors = context.firth;
+    final colors = context.chinwag;
     final maxWidth = MediaQuery.sizeOf(context).width * 0.82;
 
     return Padding(
@@ -139,7 +139,7 @@ class _MessageBubbleState extends State<MessageBubble> {
   }
 
   Widget _buildAssistantEditorial(BuildContext context) {
-    final colors = context.firth;
+    final colors = context.chinwag;
     final showThinking = widget.isThinking ||
         (widget.thinkingContent != null &&
             widget.thinkingContent!.trim().isNotEmpty);
@@ -257,7 +257,7 @@ class _MessageBubbleState extends State<MessageBubble> {
                 if (speedLabel.isNotEmpty)
                   Text(
                     speedLabel,
-                    style: FirthTheme.tabularStyle(
+                    style: ChinwagTheme.tabularStyle(
                       TextStyle(
                         fontSize: 11.5,
                         color: colors.inkSecondary,

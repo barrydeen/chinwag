@@ -33,7 +33,7 @@ class ModelSwitcherSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.firth;
+    final colors = context.chinwag;
     final endpoints = endpointsState.endpoints;
 
     return SafeArea(

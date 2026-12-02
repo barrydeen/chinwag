@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../core/models/models.dart';
 
-/// Monochrome-first semantic color tokens for Firth.
+/// Monochrome-first semantic color tokens for Chinwag.
 @immutable
-class FirthColors extends ThemeExtension<FirthColors> {
-  const FirthColors({
+class ChinwagColors extends ThemeExtension<ChinwagColors> {
+  const ChinwagColors({
     required this.scaffold,
     required this.surface,
     required this.surfaceSubtle,
@@ -29,7 +29,7 @@ class FirthColors extends ThemeExtension<FirthColors> {
   final Color accentInk;
   final Color danger;
 
-  static const FirthColors light = FirthColors(
+  static const ChinwagColors light = ChinwagColors(
     scaffold: Color(0xFFFAFAFA),
     surface: Color(0xFFFFFFFF),
     surfaceSubtle: Color(0xFFF2F2F2),
@@ -42,7 +42,7 @@ class FirthColors extends ThemeExtension<FirthColors> {
     danger: Color(0xFFB42318),
   );
 
-  static const FirthColors dark = FirthColors(
+  static const ChinwagColors dark = ChinwagColors(
     scaffold: Color(0xFF0D0D0D),
     surface: Color(0xFF161616),
     surfaceSubtle: Color(0xFF1F1F1F),
@@ -56,7 +56,7 @@ class FirthColors extends ThemeExtension<FirthColors> {
   );
 
   @override
-  FirthColors copyWith({
+  ChinwagColors copyWith({
     Color? scaffold,
     Color? surface,
     Color? surfaceSubtle,
@@ -68,7 +68,7 @@ class FirthColors extends ThemeExtension<FirthColors> {
     Color? accentInk,
     Color? danger,
   }) {
-    return FirthColors(
+    return ChinwagColors(
       scaffold: scaffold ?? this.scaffold,
       surface: surface ?? this.surface,
       surfaceSubtle: surfaceSubtle ?? this.surfaceSubtle,
@@ -83,9 +83,9 @@ class FirthColors extends ThemeExtension<FirthColors> {
   }
 
   @override
-  FirthColors lerp(ThemeExtension<FirthColors>? other, double t) {
-    if (other is! FirthColors) return this;
-    return FirthColors(
+  ChinwagColors lerp(ThemeExtension<ChinwagColors>? other, double t) {
+    if (other is! ChinwagColors) return this;
+    return ChinwagColors(
       scaffold: Color.lerp(scaffold, other.scaffold, t) ?? scaffold,
       surface: Color.lerp(surface, other.surface, t) ?? surface,
       surfaceSubtle:
@@ -102,13 +102,13 @@ class FirthColors extends ThemeExtension<FirthColors> {
   }
 }
 
-extension FirthThemeContext on BuildContext {
-  FirthColors get firth =>
-      Theme.of(this).extension<FirthColors>() ?? FirthColors.light;
+extension ChinwagThemeContext on BuildContext {
+  ChinwagColors get chinwag =>
+      Theme.of(this).extension<ChinwagColors>() ?? ChinwagColors.light;
 }
 
-/// Calm, monochrome-first Material 3 theme builder for Firth.
-abstract final class FirthTheme {
+/// Calm, monochrome-first Material 3 theme builder for Chinwag.
+abstract final class ChinwagTheme {
   static ThemeMode toFlutterThemeMode(AppThemeMode mode) {
     return switch (mode) {
       AppThemeMode.system => ThemeMode.system,
@@ -124,11 +124,11 @@ abstract final class FirthTheme {
     );
   }
 
-  static ThemeData light() => _build(Brightness.light, FirthColors.light);
+  static ThemeData light() => _build(Brightness.light, ChinwagColors.light);
 
-  static ThemeData dark() => _build(Brightness.dark, FirthColors.dark);
+  static ThemeData dark() => _build(Brightness.dark, ChinwagColors.dark);
 
-  static ThemeData _build(Brightness brightness, FirthColors colors) {
+  static ThemeData _build(Brightness brightness, ChinwagColors colors) {
     final colorScheme = ColorScheme(
       brightness: brightness,
       primary: colors.accent,

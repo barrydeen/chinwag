@@ -22,7 +22,7 @@ class FollowUpSuggestions extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    final colors = context.firth;
+    final colors = context.chinwag;
 
     if (isLoading && suggestions.isEmpty) {
       return Padding(

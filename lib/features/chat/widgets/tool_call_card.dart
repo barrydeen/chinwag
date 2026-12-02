@@ -92,7 +92,7 @@ class _ToolCallCardState extends State<ToolCallCard> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.firth;
+    final colors = context.chinwag;
     final status = widget.status;
     final hasDetails = status.sources.isNotEmpty ||
         (status.outputText != null && status.outputText!.trim().isNotEmpty);
@@ -154,7 +154,7 @@ class _ToolCallCardState extends State<ToolCallCard> {
                         if (status.sources.isNotEmpty)
                           Text(
                             '${status.sources.length}',
-                            style: FirthTheme.tabularStyle(
+                            style: ChinwagTheme.tabularStyle(
                               TextStyle(
                                 fontSize: 11.5,
                                 color: colors.inkMuted,

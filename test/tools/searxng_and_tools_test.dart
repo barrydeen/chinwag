@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'package:firth/core/models/models.dart';
-import 'package:firth/features/tools/tools.dart';
+import 'package:chinwag/core/models/models.dart';
+import 'package:chinwag/features/tools/tools.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -38,7 +38,7 @@ const String _webpageHtmlFixture = '''
 <!DOCTYPE html>
 <html>
 <head>
-  <title>Firth Architecture Overview</title>
+  <title>Chinwag Architecture Overview</title>
   <style>body { color: #111; } .hidden { display: none; }</style>
   <script>console.log("tracking script should be stripped");</script>
 </head>
@@ -47,8 +47,8 @@ const String _webpageHtmlFixture = '''
     <nav>Home | Docs | Pricing | Sign In</nav>
   </header>
   <main>
-    <h1>Firth Local-First Chat</h1>
-    <p>Firth connects directly to OpenAI-compatible endpoints without telemetry.</p>
+    <h1>Chinwag Local-First Chat</h1>
+    <p>Chinwag connects directly to OpenAI-compatible endpoints without telemetry.</p>
     <p>It supports streaming thinking blocks, web search tools, and local media.</p>
   </main>
   <footer>Copyright 2026 Example Corp. All rights reserved.</footer>
@@ -201,13 +201,13 @@ void main() {
       final tool = FetchWebpageTool(httpClient: mockClient);
       final result = await tool.execute(
         'fetch_1',
-        <String, dynamic>{'url': 'https://firth.dev/overview'},
+        <String, dynamic>{'url': 'https://chinwag.dev/overview'},
         settings: AppSettings.defaults,
       );
 
       expect(result.isError, isFalse);
-      expect(result.outputText, contains('Title: Firth Architecture Overview'));
-      expect(result.outputText, contains('Firth Local-First Chat'));
+      expect(result.outputText, contains('Title: Chinwag Architecture Overview'));
+      expect(result.outputText, contains('Chinwag Local-First Chat'));
       expect(
         result.outputText,
         contains('connects directly to OpenAI-compatible endpoints'),
@@ -217,8 +217,8 @@ void main() {
       expect(result.outputText, isNot(contains('Copyright 2026')));
       expect(result.outputText, isNot(contains('display: none')));
       expect(result.sources, hasLength(1));
-      expect(result.sources.first.title, 'Firth Architecture Overview');
-      expect(result.sources.first.url, 'https://firth.dev/overview');
+      expect(result.sources.first.title, 'Chinwag Architecture Overview');
+      expect(result.sources.first.url, 'https://chinwag.dev/overview');
     });
 
     test('blocks non-http(s) URL schemes', () async {
@@ -371,8 +371,8 @@ void main() {
             jsonEncode(<String, Object?>{
               'results': <Object?>[
                 <String, Object?>{
-                  'title': 'Firth',
-                  'url': 'https://firth.dev',
+                  'title': 'Chinwag',
+                  'url': 'https://chinwag.dev',
                   'content': 'Local AI chat client.',
                 },
               ],

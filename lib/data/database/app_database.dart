@@ -2,9 +2,9 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
-/// Manages the local SQLite database for Firth.
+/// Manages the local SQLite database for Chinwag.
 ///
-/// Defaults to `<appDocumentsDir>/firth.db` via `sqflite` on mobile platforms.
+/// Defaults to `<appDocumentsDir>/chinwag.db` via `sqflite` on mobile platforms.
 /// For desktop/unit tests, inject a custom [DatabaseFactory] (such as
 /// `databaseFactoryFfi`) and/or [databasePath], or use [AppDatabase.inMemory].
 class AppDatabase {
@@ -29,7 +29,7 @@ class AppDatabase {
   }
 
   static const int schemaVersion = 2;
-  static const String defaultDatabaseName = 'firth.db';
+  static const String defaultDatabaseName = 'chinwag.db';
 
   static const String tableEndpoints = 'endpoints';
   static const String tableModels = 'models';

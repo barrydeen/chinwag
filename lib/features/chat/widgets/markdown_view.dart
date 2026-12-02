@@ -32,7 +32,7 @@ class MarkdownView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.firth;
+    final colors = context.chinwag;
     final textTheme = Theme.of(context).textTheme;
     final bodyStyle = textTheme.bodyLarge ??
         TextStyle(fontSize: 15.5, height: 1.55, color: colors.ink);
@@ -191,7 +191,7 @@ class _MonochromeCodeBlockState extends State<_MonochromeCodeBlock> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.firth;
+    final colors = context.chinwag;
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 8),
       decoration: BoxDecoration(

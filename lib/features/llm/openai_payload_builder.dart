@@ -8,7 +8,7 @@ import '../../core/models/models.dart';
 /// does not exist or cannot be read.
 typedef AttachmentFileReader = Future<Uint8List?> Function(String path);
 
-/// Builds OpenAI Chat Completions JSON request payloads from Firth domain
+/// Builds OpenAI Chat Completions JSON request payloads from Chinwag domain
 /// models, including multimodal image, PDF, and video attachments as well as
 /// assistant tool-call and `role: "tool"` history messages.
 class OpenAiPayloadBuilder {

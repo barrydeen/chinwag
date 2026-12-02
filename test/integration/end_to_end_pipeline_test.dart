@@ -2,15 +2,15 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:firth/app/app.dart';
-import 'package:firth/app/providers.dart';
-import 'package:firth/core/interfaces/interfaces.dart';
-import 'package:firth/core/models/models.dart';
-import 'package:firth/data/data.dart';
-import 'package:firth/features/llm/llm.dart';
-import 'package:firth/features/media/media.dart';
-import 'package:firth/features/tools/tools.dart';
-import 'package:firth/main.dart' show createAppOverrides;
+import 'package:chinwag/app/app.dart';
+import 'package:chinwag/app/providers.dart';
+import 'package:chinwag/core/interfaces/interfaces.dart';
+import 'package:chinwag/core/models/models.dart';
+import 'package:chinwag/data/data.dart';
+import 'package:chinwag/features/llm/llm.dart';
+import 'package:chinwag/features/media/media.dart';
+import 'package:chinwag/features/tools/tools.dart';
+import 'package:chinwag/main.dart' show createAppOverrides;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -74,7 +74,7 @@ class _FakeNativeMediaBridge implements NativeMediaBridge {
   }) async {
     pdfCalls++;
     return const PdfExtractionResult(
-      text: 'Firth quarterly architecture notes: local SQLite and SSE streaming.',
+      text: 'Chinwag quarterly architecture notes: local SQLite and SSE streaming.',
       pageCount: 4,
       truncated: false,
     );
@@ -202,7 +202,7 @@ Future<_RealPipelineHarness> _createRealHarness({
   // Open eagerly inside runAsync so SQLite schema is ready before widget pump.
   await db.database;
 
-  final tempDir = await Directory.systemTemp.createTemp('firth_e2e_');
+  final tempDir = await Directory.systemTemp.createTemp('chinwag_e2e_');
   final storage = LocalAttachmentStorage(
     baseDirectoryProvider: () async => tempDir,
   );
@@ -412,13 +412,13 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: harness.buildOverrides(),
-        child: const FirthApp(),
+        child: const ChinwagApp(),
       ),
     );
     await _settleWithRealIo(tester);
 
     // 1. Add Endpoint 1 via empty-state onboarding button, Fetch Models + add manual model.
-    expect(find.text('Firth'), findsOneWidget);
+    expect(find.text('Chinwag'), findsOneWidget);
     await tester.tap(find.byKey(const Key('empty_add_endpoint_button')));
     await _settleWithRealIo(tester);
 
@@ -670,7 +670,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: harness.buildOverrides(),
-        child: const FirthApp(),
+        child: const ChinwagApp(),
       ),
     );
     await _settleWithRealIo(tester);
@@ -736,7 +736,7 @@ void main() {
     final ddgMock = MockClient((request) async {
       ddgRequests++;
       expect(request.url.host, 'html.duckduckgo.com');
-      expect(request.url.queryParameters['q'], 'Firth Flutter release');
+      expect(request.url.queryParameters['q'], 'Chinwag Flutter release');
 
       const ddgHtml = '''
 <!doctype html>
@@ -785,7 +785,7 @@ void main() {
                       'type': 'function',
                       'function': <String, Object?>{
                         'name': 'web_search',
-                        'arguments': '{"query":"Firth Flut',
+                        'arguments': '{"query":"Chinwag Flut',
                       },
                     },
                   ],
@@ -883,7 +883,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: harness.buildOverrides(),
-        child: const FirthApp(),
+        child: const ChinwagApp(),
       ),
     );
     await _settleWithRealIo(tester);
@@ -923,7 +923,7 @@ void main() {
     // Verify UI displays both the ToolCallCard and the final answer, and renders
     // model name + tok/s ONLY on the final assistant generation (not on the
     // intermediate tool-call step).
-    expect(find.text('Searched: Firth Flutter release'), findsOneWidget);
+    expect(find.text('Searched: Chinwag Flutter release'), findsOneWidget);
     expect(
       find.text('According to Flutter Docs, see the release notes.'),
       findsOneWidget,
@@ -932,7 +932,7 @@ void main() {
     expect(find.text('Tool Model'), findsNWidgets(2));
 
     // Expand ToolCallCard and confirm unwrapped domain source appears.
-    await tester.tap(find.text('Searched: Firth Flutter release'));
+    await tester.tap(find.text('Searched: Chinwag Flutter release'));
     await tester.pumpAndSettle();
     expect(find.text('docs.flutter.dev'), findsAtLeastNWidgets(1));
 
@@ -1064,7 +1064,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: harness.buildOverrides(),
-        child: const FirthApp(),
+        child: const ChinwagApp(),
       ),
     );
     await _settleWithRealIo(tester);
@@ -1137,7 +1137,7 @@ void main() {
     );
     expect(
       pdfPart['text'],
-      contains('Firth quarterly architecture notes: local SQLite and SSE streaming.'),
+      contains('Chinwag quarterly architecture notes: local SQLite and SSE streaming.'),
     );
 
     // Video keyframes header part.
@@ -1427,7 +1427,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: harness.buildOverrides(),
-        child: const FirthApp(),
+        child: const ChinwagApp(),
       ),
     );
     await _settleWithRealIo(tester);
@@ -1762,7 +1762,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: harness.buildOverrides(),
-        child: const FirthApp(),
+        child: const ChinwagApp(),
       ),
     );
     await _settleWithRealIo(tester);
@@ -1868,7 +1868,7 @@ void main() {
   test('createAppOverrides wires memoryRepositoryProvider and postGenerationServiceProvider', () async {
     final db = AppDatabase.inMemory(databaseFactory: databaseFactoryFfi);
     await db.database;
-    final tempDir = await Directory.systemTemp.createTemp('firth_overrides_');
+    final tempDir = await Directory.systemTemp.createTemp('chinwag_overrides_');
     try {
       final storage = LocalAttachmentStorage(
         baseDirectoryProvider: () async => tempDir,

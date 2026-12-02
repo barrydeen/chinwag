@@ -108,7 +108,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.firth;
+    final colors = context.chinwag;
     final endpointsAsync = ref.watch(endpointsStateProvider);
     final settingsAsync = ref.watch(settingsProvider);
     final memoryAsync = ref.watch(memoryProvider);
@@ -366,7 +366,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                   subtitle: Text(
                     '${formatCharCount(settings.memoryMaxChars)} chars',
-                    style: FirthTheme.tabularStyle(
+                    style: ChinwagTheme.tabularStyle(
                       TextStyle(fontSize: 12.5, color: colors.inkSecondary),
                     ),
                   ),
@@ -386,7 +386,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                   subtitle: Text(
                     '${formatCharCount(memoryState.charCount)} / ${formatCharCount(settings.memoryMaxChars)} chars',
-                    style: FirthTheme.tabularStyle(
+                    style: ChinwagTheme.tabularStyle(
                       TextStyle(
                         fontSize: 12.5,
                         color: memoryState.charCount > settings.memoryMaxChars
@@ -518,7 +518,7 @@ class _AuxModelPickerSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.firth;
+    final colors = context.chinwag;
     final endpoints = endpointsState.endpoints;
     final isDefaultSelected =
         selectedEndpointId == null || selectedModelId == null;
@@ -746,7 +746,7 @@ class _MemoryCapDialogState extends State<_MemoryCapDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.firth;
+    final colors = context.chinwag;
     final parsed = _parsedValue;
     final willExceed = parsed != null &&
         parsed >= AppSettings.minMemoryMaxChars &&
@@ -783,7 +783,7 @@ class _MemoryCapDialogState extends State<_MemoryCapDialog> {
                     ),
                     child: Text(
                       formatCharCount(preset),
-                      style: FirthTheme.tabularStyle(
+                      style: ChinwagTheme.tabularStyle(
                         TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w500,
@@ -852,7 +852,7 @@ class _SectionHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.firth;
+    final colors = context.chinwag;
     return Row(
       children: <Widget>[
         Text(
