@@ -32,6 +32,8 @@ class MessageBubble extends StatefulWidget {
     this.tokensPerSecond,
     this.tokensEstimated = false,
     this.isStreaming = false,
+    this.showFooter = true,
+    this.compactSpacing = false,
     this.status = MessageStatus.complete,
     this.errorMessage,
     this.onRegenerate,
@@ -49,6 +51,8 @@ class MessageBubble extends StatefulWidget {
   final double? tokensPerSecond;
   final bool tokensEstimated;
   final bool isStreaming;
+  final bool showFooter;
+  final bool compactSpacing;
   final MessageStatus status;
   final String? errorMessage;
   final VoidCallback? onRegenerate;
@@ -143,13 +147,17 @@ class _MessageBubbleState extends State<MessageBubble> {
       widget.tokensPerSecond,
       estimated: widget.tokensEstimated,
     );
-    final hasFooterInfo = (widget.modelLabel != null &&
-            widget.modelLabel!.isNotEmpty) ||
-        speedLabel.isNotEmpty ||
-        (!widget.isStreaming && widget.content.trim().isNotEmpty);
+    final hasFooterInfo = widget.showFooter &&
+        ((widget.modelLabel != null && widget.modelLabel!.isNotEmpty) ||
+            speedLabel.isNotEmpty ||
+            (!widget.isStreaming && widget.content.trim().isNotEmpty) ||
+            (!widget.isStreaming && widget.onRegenerate != null));
+    final bottomPadding = widget.compactSpacing
+        ? (widget.content.isNotEmpty ? 10.0 : 4.0)
+        : 24.0;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: EdgeInsets.only(bottom: bottomPadding),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -161,7 +169,9 @@ class _MessageBubbleState extends State<MessageBubble> {
             ),
           if (widget.toolCalls.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(bottom: 6),
+              padding: EdgeInsets.only(
+                bottom: widget.content.isNotEmpty ? 6 : 0,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: widget.toolCalls

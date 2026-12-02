@@ -4,6 +4,7 @@ import 'package:firth/app/app.dart';
 import 'package:firth/app/providers.dart';
 import 'package:firth/core/interfaces/interfaces.dart';
 import 'package:firth/core/models/models.dart';
+import 'package:firth/features/chat/widgets/message_bubble.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1455,5 +1456,356 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('0 / 500 chars'), findsOneWidget);
+  });
+
+  testWidgets(
+      'multi-step tool-call turn hides model/tok-s footer on intermediate steps and shows it only on final generation',
+      (tester) async {
+    final ep1 = EndpointConfig(
+      id: 'ep-1',
+      name: 'Local Ollama',
+      baseUrl: 'http://192.168.1.10:11434/v1',
+      isDefault: true,
+      createdAt: t0,
+      updatedAt: t0,
+    );
+    final m1 = ModelEntry(
+      id: 'm-1',
+      endpointId: 'ep-1',
+      modelId: 'qwen3:14b',
+      displayName: 'Qwen3 14B',
+      createdAt: t0,
+    );
+    final orchestrator = FakeChatOrchestrator();
+
+    await tester.pumpWidget(
+      buildTestApp(
+        endpointRepo: FakeEndpointRepository(
+          initialEndpoints: <EndpointConfig>[ep1],
+          initialModels: <ModelEntry>[m1],
+        ),
+        conversationRepo: FakeConversationRepository(),
+        messageRepo: FakeMessageRepository(),
+        settingsRepo: FakeSettingsRepository(),
+        llmClient: FakeLlmClient(),
+        orchestrator: orchestrator,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Top bar pill shows model display name once initially.
+    expect(find.text('Qwen3 14B'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const Key('chat_input_field')),
+      'Check Firth release notes and current time',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('send_or_stop_button')));
+    await tester.pump();
+
+    final userMsg = ChatMessage(
+      id: 'msg-u1',
+      conversationId: 'conv-1',
+      role: MessageRole.user,
+      content: 'Check Firth release notes and current time',
+      createdAt: t0,
+    );
+    final step1Assistant = ChatMessage(
+      id: 'msg-a1',
+      conversationId: 'conv-1',
+      role: MessageRole.assistant,
+      content: 'Searching release notes first.',
+      toolCalls: const <ToolCallRecord>[
+        ToolCallRecord(
+          id: 'call-1',
+          name: 'web_search',
+          argumentsJson: '{"query":"Firth release"}',
+        ),
+      ],
+      endpointId: 'ep-1',
+      modelId: 'qwen3:14b',
+      tokensPerSecond: 14.5,
+      tokensEstimated: false,
+      status: MessageStatus.complete,
+      createdAt: t0.add(const Duration(seconds: 1)),
+    );
+
+    // Phase 1 (live): intermediate tool step persisted, tool actively running.
+    // Must NOT show premature model name or tok/s footer on the intermediate step.
+    orchestrator.activeController!.add(
+      LlmTurnUpdate(
+        thinkingText: '',
+        contentText: 'Searching release notes first.',
+        isThinking: false,
+        activeToolCalls: const <ToolCallStatus>[
+          ToolCallStatus(
+            id: 'call-1',
+            name: 'web_search',
+            argumentsJson: '{"query":"Firth release"}',
+            isRunning: true,
+            summary: 'Searching: Firth release',
+          ),
+        ],
+        telemetry: const TokenTelemetry(
+          completionTokens: 15,
+          durationMs: 1000,
+          tokensPerSecond: 14.5,
+          isEstimated: true,
+        ),
+        persistedMessages: <ChatMessage>[userMsg, step1Assistant],
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Searching: Firth release'), findsOneWidget);
+    expect(find.textContaining('14.5 tok/s'), findsNothing);
+    // Model name appears ONLY in the AppBar pill (not in a premature footer).
+    expect(find.text('Qwen3 14B'), findsOneWidget);
+
+    final tool1Msg = ChatMessage(
+      id: 'msg-t1',
+      conversationId: 'conv-1',
+      role: MessageRole.tool,
+      toolCallId: 'call-1',
+      toolName: 'web_search',
+      content:
+          '{"sources":[{"title":"Firth Docs","url":"https://firth.dev/releases"}]}',
+      createdAt: t0.add(const Duration(seconds: 2)),
+    );
+
+    // Phase 2 (live): tool finished, final generation streaming tokens.
+    orchestrator.activeController!.add(
+      LlmTurnUpdate(
+        contentText: 'Firth is up to date',
+        isThinking: false,
+        activeToolCalls: const <ToolCallStatus>[
+          ToolCallStatus(
+            id: 'call-1',
+            name: 'web_search',
+            argumentsJson: '{"query":"Firth release"}',
+            isRunning: false,
+            summary: 'Searched: Firth release',
+            outputText:
+                '{"sources":[{"title":"Firth Docs","url":"https://firth.dev/releases"}]}',
+          ),
+        ],
+        telemetry: const TokenTelemetry(
+          completionTokens: 51,
+          durationMs: 1000,
+          tokensPerSecond: 51.3,
+          isEstimated: true,
+        ),
+        persistedMessages: <ChatMessage>[userMsg, step1Assistant, tool1Msg],
+      ),
+    );
+    await tester.pump();
+
+    // Tool card rendered once (not duplicated), intermediate tok/s still hidden,
+    // final live streaming bubble shows live tok/s + model cleanly.
+    expect(find.text('Searched: Firth release'), findsOneWidget);
+    expect(find.textContaining('14.5 tok/s'), findsNothing);
+    expect(find.text('~51.3 tok/s'), findsOneWidget);
+    expect(find.text('Qwen3 14B'), findsNWidgets(2));
+
+    // Phase 3 (completed): two intermediate tool steps + final assistant answer.
+    final step2Assistant = ChatMessage(
+      id: 'msg-a2',
+      conversationId: 'conv-1',
+      role: MessageRole.assistant,
+      content: '',
+      toolCalls: const <ToolCallRecord>[
+        ToolCallRecord(
+          id: 'call-2',
+          name: 'get_current_time',
+          argumentsJson: '{}',
+        ),
+      ],
+      endpointId: 'ep-1',
+      modelId: 'qwen3:14b',
+      tokensPerSecond: 19.2,
+      tokensEstimated: false,
+      status: MessageStatus.complete,
+      createdAt: t0.add(const Duration(seconds: 3)),
+    );
+    final tool2Msg = ChatMessage(
+      id: 'msg-t2',
+      conversationId: 'conv-1',
+      role: MessageRole.tool,
+      toolCallId: 'call-2',
+      toolName: 'get_current_time',
+      content: '{"iso":"2026-12-02T14:00:00Z"}',
+      createdAt: t0.add(const Duration(seconds: 4)),
+    );
+    final finalAssistant = ChatMessage(
+      id: 'msg-a3',
+      conversationId: 'conv-1',
+      role: MessageRole.assistant,
+      content: 'Firth is up to date as of 2026-12-02.',
+      endpointId: 'ep-1',
+      modelId: 'qwen3:14b',
+      tokensPerSecond: 48.6,
+      tokensEstimated: false,
+      status: MessageStatus.complete,
+      createdAt: t0.add(const Duration(seconds: 5)),
+    );
+
+    orchestrator.activeController!.add(
+      LlmTurnUpdate(
+        isDone: true,
+        persistedMessages: <ChatMessage>[
+          userMsg,
+          step1Assistant,
+          tool1Msg,
+          step2Assistant,
+          tool2Msg,
+          finalAssistant,
+        ],
+      ),
+    );
+    await orchestrator.activeController!.close();
+    await tester.pumpAndSettle();
+
+    // Both tool call cards and final answer are rendered.
+    expect(find.text('Searched: Firth release'), findsOneWidget);
+    expect(find.text('Checked time'), findsOneWidget);
+    expect(find.text('Firth is up to date as of 2026-12-02.'), findsOneWidget);
+
+    // Intermediate steps' tok/s and duplicate model footers are NOT shown.
+    expect(find.textContaining('14.5 tok/s'), findsNothing);
+    expect(find.textContaining('19.2 tok/s'), findsNothing);
+    expect(find.text('48.6 tok/s'), findsOneWidget);
+    expect(find.textContaining('tok/s'), findsOneWidget);
+
+    // Model display name appears ONLY in AppBar pill (1) + final assistant footer (1).
+    expect(find.text('Qwen3 14B'), findsNWidgets(2));
+
+    // Copy and Regenerate appear ONLY on the final assistant message.
+    expect(find.byIcon(Icons.copy_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
+
+    // Intermediate assistant bubbles use compact spacing and suppress footer;
+    // only the final assistant bubble shows the footer with full spacing.
+    final assistantBubbles = tester
+        .widgetList<MessageBubble>(find.byType(MessageBubble))
+        .where((b) => b.role == MessageRole.assistant)
+        .toList();
+    expect(assistantBubbles, hasLength(3));
+    expect(assistantBubbles[0].showFooter, isFalse);
+    expect(assistantBubbles[0].compactSpacing, isTrue);
+    expect(assistantBubbles[1].showFooter, isFalse);
+    expect(assistantBubbles[1].compactSpacing, isTrue);
+    expect(assistantBubbles[2].showFooter, isTrue);
+    expect(assistantBubbles[2].compactSpacing, isFalse);
+  });
+
+  testWidgets(
+      'turn ending in error after a tool call hides intermediate footer and keeps terminal error and regenerate',
+      (tester) async {
+    final ep1 = EndpointConfig(
+      id: 'ep-1',
+      name: 'Local Ollama',
+      baseUrl: 'http://192.168.1.10:11434/v1',
+      isDefault: true,
+      createdAt: t0,
+      updatedAt: t0,
+    );
+    final m1 = ModelEntry(
+      id: 'm-1',
+      endpointId: 'ep-1',
+      modelId: 'qwen3:14b',
+      displayName: 'Qwen3 14B',
+      createdAt: t0,
+    );
+    final orchestrator = FakeChatOrchestrator();
+
+    await tester.pumpWidget(
+      buildTestApp(
+        endpointRepo: FakeEndpointRepository(
+          initialEndpoints: <EndpointConfig>[ep1],
+          initialModels: <ModelEntry>[m1],
+        ),
+        conversationRepo: FakeConversationRepository(),
+        messageRepo: FakeMessageRepository(),
+        settingsRepo: FakeSettingsRepository(),
+        llmClient: FakeLlmClient(),
+        orchestrator: orchestrator,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('chat_input_field')),
+      'Search something',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('send_or_stop_button')));
+    await tester.pump();
+
+    final userMsg = ChatMessage(
+      id: 'u-err',
+      conversationId: 'conv-err',
+      role: MessageRole.user,
+      content: 'Search something',
+      createdAt: t0,
+    );
+    final intermediateMsg = ChatMessage(
+      id: 'a-tool',
+      conversationId: 'conv-err',
+      role: MessageRole.assistant,
+      content: '',
+      toolCalls: const <ToolCallRecord>[
+        ToolCallRecord(
+          id: 'call-err',
+          name: 'web_search',
+          argumentsJson: '{"query":"something"}',
+        ),
+      ],
+      endpointId: 'ep-1',
+      modelId: 'qwen3:14b',
+      tokensPerSecond: 11.1,
+      status: MessageStatus.complete,
+      createdAt: t0.add(const Duration(seconds: 1)),
+    );
+    final toolMsg = ChatMessage(
+      id: 't-err',
+      conversationId: 'conv-err',
+      role: MessageRole.tool,
+      toolCallId: 'call-err',
+      toolName: 'web_search',
+      content: '{"results":[]}',
+      createdAt: t0.add(const Duration(seconds: 2)),
+    );
+    final errorAssistantMsg = ChatMessage(
+      id: 'a-err',
+      conversationId: 'conv-err',
+      role: MessageRole.assistant,
+      content: '',
+      endpointId: 'ep-1',
+      modelId: 'qwen3:14b',
+      status: MessageStatus.error,
+      errorMessage: 'Upstream connection reset',
+      createdAt: t0.add(const Duration(seconds: 3)),
+    );
+
+    orchestrator.activeController!.add(
+      LlmTurnUpdate(
+        isDone: true,
+        persistedMessages: <ChatMessage>[
+          userMsg,
+          intermediateMsg,
+          toolMsg,
+          errorAssistantMsg,
+        ],
+      ),
+    );
+    await orchestrator.activeController!.close();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Searched: something'), findsOneWidget);
+    expect(find.text('Upstream connection reset'), findsOneWidget);
+    expect(find.textContaining('11.1 tok/s'), findsNothing);
+    expect(find.text('Qwen3 14B'), findsNWidgets(2));
+    expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
   });
 }

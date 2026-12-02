@@ -207,10 +207,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         );
                       }
                       final item = renderedItems[index];
-                      final isLastAssistant =
-                          !chatState.isStreaming &&
-                              index == renderedItems.length - 1 &&
-                              item.role == MessageRole.assistant;
+                      final isLastAssistant = !chatState.isStreaming &&
+                          index == renderedItems.length - 1 &&
+                          item.role == MessageRole.assistant &&
+                          item.showFooter;
                       return MessageBubble(
                         role: item.role,
                         content: item.content,
@@ -223,6 +223,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         tokensPerSecond: item.tokensPerSecond,
                         tokensEstimated: item.tokensEstimated,
                         isStreaming: item.isStreaming,
+                        showFooter: item.showFooter,
+                        compactSpacing: item.compactSpacing,
                         status: item.status,
                         errorMessage: item.errorMessage,
                         onRegenerate: isLastAssistant
@@ -278,6 +280,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     required EndpointsState endpointsState,
   }) {
     final messages = chatState.messages;
+    final hasLiveUpdate = chatState.isStreaming && chatState.liveUpdate != null;
+    final live = hasLiveUpdate ? chatState.liveUpdate! : null;
+
     final toolResultByCallId = <String, ChatMessage>{};
     for (final msg in messages) {
       if (msg.role == MessageRole.tool && msg.toolCallId != null) {
@@ -285,34 +290,66 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       }
     }
 
+    final liveToolStatusById = <String, ToolCallStatus>{};
+    if (live != null) {
+      for (final status in live.activeToolCalls) {
+        liveToolStatusById[status.id] = status;
+      }
+    }
+
+    final persistedToolCallIds = <String>{};
+    ChatMessage? lastTurnAssistant;
     final items = <_RenderedMessage>[];
     for (var i = 0; i < messages.length; i++) {
       final msg = messages[i];
+      if (msg.role == MessageRole.user) {
+        lastTurnAssistant = null;
+      }
       if (msg.role == MessageRole.system || msg.role == MessageRole.tool) {
         continue;
       }
 
       // Skip in-progress placeholder if live streaming bubble represents it.
-      if (chatState.isStreaming &&
-          chatState.liveUpdate != null &&
+      if (hasLiveUpdate &&
           i == messages.length - 1 &&
           msg.role == MessageRole.assistant &&
           msg.status == MessageStatus.streaming) {
         continue;
       }
 
+      if (msg.role == MessageRole.assistant) {
+        lastTurnAssistant = msg;
+      }
+
       final toolStatuses = msg.toolCalls.map((call) {
+        persistedToolCallIds.add(call.id);
+        final liveStatus = liveToolStatusById[call.id];
         final resultMsg = toolResultByCallId[call.id];
-        final output = resultMsg?.content;
+        final output = resultMsg?.content ?? liveStatus?.outputText;
+        final sources = (liveStatus != null && liveStatus.sources.isNotEmpty)
+            ? liveStatus.sources
+            : _extractSourcesFromToolOutput(output);
+        final isCallRunning =
+            resultMsg == null && (liveStatus?.isRunning ?? false);
+        final isError = liveStatus?.isError ?? false;
         return ToolCallStatus(
           id: call.id,
           name: call.name,
           argumentsJson: call.argumentsJson,
-          isRunning: false,
+          isRunning: isCallRunning,
+          summary: (isCallRunning || isError) ? liveStatus?.summary : null,
           outputText: output,
-          sources: _extractSourcesFromToolOutput(output),
+          sources: sources,
+          isError: isError,
         );
       }).toList();
+
+      final isIntermediateAssistant = msg.role == MessageRole.assistant &&
+          _isIntermediateAssistantMessage(
+            messages: messages,
+            index: i,
+            hasLiveUpdate: hasLiveUpdate,
+          );
 
       final modelEntry = endpointsState.findModel(msg.endpointId, msg.modelId);
       final modelLabel = modelEntry?.displayName ?? msg.modelId;
@@ -326,43 +363,125 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           isThinking: false,
           toolCalls: toolStatuses,
           attachments: msg.attachments,
-          modelLabel: modelLabel,
-          tokensPerSecond: msg.tokensPerSecond,
+          modelLabel: isIntermediateAssistant ? null : modelLabel,
+          tokensPerSecond: isIntermediateAssistant ? null : msg.tokensPerSecond,
           tokensEstimated: msg.tokensEstimated,
           isStreaming: false,
+          showFooter: !isIntermediateAssistant,
+          compactSpacing: isIntermediateAssistant,
           status: msg.status,
           errorMessage: msg.errorMessage,
         ),
       );
     }
 
-    if (chatState.isStreaming && chatState.liveUpdate != null) {
-      final live = chatState.liveUpdate!;
-      final liveModelEntry = endpointsState.findModel(
-        chatState.selectedEndpointId,
-        chatState.selectedModelId,
-      );
-      items.add(
-        _RenderedMessage(
-          role: MessageRole.assistant,
-          content: live.contentText,
-          thinkingContent: live.thinkingText,
-          thinkingDurationMs: live.thinkingDurationMs,
-          isThinking: live.isThinking,
-          toolCalls: live.activeToolCalls,
-          attachments: const <ChatAttachment>[],
-          modelLabel: liveModelEntry?.displayName ?? chatState.selectedModelId,
-          tokensPerSecond: live.telemetry.tokensPerSecond > 0
-              ? live.telemetry.tokensPerSecond
-              : null,
-          tokensEstimated: live.telemetry.isEstimated,
-          isStreaming: true,
-          status: MessageStatus.streaming,
-        ),
-      );
+    if (live != null) {
+      final unpersistedLiveTools = live.activeToolCalls
+          .where((t) => !persistedToolCallIds.contains(t.id))
+          .toList();
+      final anyToolRunning = live.activeToolCalls.any((t) => t.isRunning);
+      final isWaitingOnPersistedTools =
+          anyToolRunning && unpersistedLiveTools.isEmpty && !live.isThinking;
+
+      if (!isWaitingOnPersistedTools) {
+        final lastMsg = messages.isNotEmpty ? messages.last : null;
+        final isStalePostToolSnapshot = lastMsg != null &&
+            lastMsg.role == MessageRole.tool &&
+            !live.isThinking &&
+            unpersistedLiveTools.isEmpty &&
+            lastTurnAssistant != null &&
+            live.contentText == lastTurnAssistant.content &&
+            (live.thinkingText.isEmpty ? null : live.thinkingText) ==
+                lastTurnAssistant.thinkingContent &&
+            live.telemetry.tokensPerSecond ==
+                (lastTurnAssistant.tokensPerSecond ?? 0);
+
+        if (isStalePostToolSnapshot) {
+          items.add(
+            const _RenderedMessage(
+              role: MessageRole.assistant,
+              content: '',
+              isThinking: false,
+              toolCalls: <ToolCallStatus>[],
+              attachments: <ChatAttachment>[],
+              tokensEstimated: false,
+              isStreaming: true,
+              showFooter: false,
+              compactSpacing: false,
+              status: MessageStatus.streaming,
+            ),
+          );
+        } else {
+          final liveModelEntry = endpointsState.findModel(
+            chatState.selectedEndpointId,
+            chatState.selectedModelId,
+          );
+          final hasLiveGeneration = live.isThinking ||
+              live.thinkingText.trim().isNotEmpty ||
+              live.contentText.trim().isNotEmpty;
+          final showLiveFooter =
+              hasLiveGeneration && (!anyToolRunning || live.isThinking);
+          items.add(
+            _RenderedMessage(
+              role: MessageRole.assistant,
+              content: live.contentText,
+              thinkingContent: live.thinkingText,
+              thinkingDurationMs: live.thinkingDurationMs,
+              isThinking: live.isThinking,
+              toolCalls: unpersistedLiveTools,
+              attachments: const <ChatAttachment>[],
+              modelLabel: showLiveFooter
+                  ? (liveModelEntry?.displayName ?? chatState.selectedModelId)
+                  : null,
+              tokensPerSecond:
+                  showLiveFooter && live.telemetry.tokensPerSecond > 0
+                      ? live.telemetry.tokensPerSecond
+                      : null,
+              tokensEstimated: live.telemetry.isEstimated,
+              isStreaming: true,
+              showFooter: showLiveFooter,
+              compactSpacing: false,
+              status: MessageStatus.streaming,
+            ),
+          );
+        }
+      }
     }
 
     return items;
+  }
+
+  bool _isIntermediateAssistantMessage({
+    required List<ChatMessage> messages,
+    required int index,
+    required bool hasLiveUpdate,
+  }) {
+    final msg = messages[index];
+    if (msg.role != MessageRole.assistant) return false;
+
+    var sawUserAfter = false;
+    for (var j = index + 1; j < messages.length; j++) {
+      final next = messages[j];
+      if (next.role == MessageRole.user) {
+        sawUserAfter = true;
+        break;
+      }
+      if (next.role == MessageRole.tool || next.role == MessageRole.assistant) {
+        return true;
+      }
+    }
+
+    if (hasLiveUpdate && !sawUserAfter) {
+      return true;
+    }
+
+    if (msg.toolCalls.isNotEmpty &&
+        msg.content.trim().isEmpty &&
+        msg.status == MessageStatus.complete) {
+      return true;
+    }
+
+    return false;
   }
 
   List<ToolSource> _extractSourcesFromToolOutput(String? output) {
@@ -414,6 +533,8 @@ class _RenderedMessage {
     this.tokensPerSecond,
     required this.tokensEstimated,
     required this.isStreaming,
+    required this.showFooter,
+    required this.compactSpacing,
     required this.status,
     this.errorMessage,
   });
@@ -429,6 +550,8 @@ class _RenderedMessage {
   final double? tokensPerSecond;
   final bool tokensEstimated;
   final bool isStreaming;
+  final bool showFooter;
+  final bool compactSpacing;
   final MessageStatus status;
   final String? errorMessage;
 }

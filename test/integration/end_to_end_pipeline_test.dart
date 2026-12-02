@@ -920,12 +920,16 @@ void main() {
     expect(toolWireMsg['content'], isNot(contains('uddg=')));
     expect(toolWireMsg['content'], isNot(contains('Sponsored Ad')));
 
-    // Verify UI displays both the ToolCallCard and the final answer.
+    // Verify UI displays both the ToolCallCard and the final answer, and renders
+    // model name + tok/s ONLY on the final assistant generation (not on the
+    // intermediate tool-call step).
     expect(find.text('Searched: Firth Flutter release'), findsOneWidget);
     expect(
       find.text('According to Flutter Docs, see the release notes.'),
       findsOneWidget,
     );
+    expect(find.textContaining('tok/s'), findsOneWidget);
+    expect(find.text('Tool Model'), findsNWidgets(2));
 
     // Expand ToolCallCard and confirm unwrapped domain source appears.
     await tester.tap(find.text('Searched: Firth Flutter release'));
